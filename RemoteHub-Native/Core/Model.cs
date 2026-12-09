@@ -498,6 +498,12 @@ public class AppSettings
     public bool HostTagsDone { get; set; }
     /// <summary>Check GitHub for a new version at startup (at most once a day).</summary>
     public bool CheckUpdates { get; set; } = true;
+    /// <summary>Anonymous daily "in use" signal (see Telemetry); sent only after the notice was shown.</summary>
+    public bool Telemetry { get; set; } = true;
+    public bool TelemetryNoticeShown { get; set; }
+    /// <summary>Random install id for the statistics (not derived from the machine or the user).</summary>
+    public string InstallId { get; set; }
+    public DateTime? TelemetryLast { get; set; }
     public DateTime? UpdateCheckedAt { get; set; }
     /// <summary>Version the user chose to skip ("Пропустить эту версию").</summary>
     public string SkippedUpdate { get; set; } = "";

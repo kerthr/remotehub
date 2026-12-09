@@ -135,7 +135,7 @@ public static class Report
         {
             var node = JsonNode.Parse(JsonSerializer.Serialize(Store.Settings, Store.JsonOpts))!.AsObject();
             // secrets and history never go into a report
-            foreach (var k in new[] { "History", "KnownHosts", "MasterPublicKey", "MasterPrivateKey", "Bounds" }) node.Remove(k);
+            foreach (var k in new[] { "History", "KnownHosts", "MasterPublicKey", "MasterPrivateKey", "Bounds", "InstallId", "TelemetryLast" }) node.Remove(k);
             return node.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
         }
         catch (Exception ex) { return "error: " + ex.Message + "\n"; }

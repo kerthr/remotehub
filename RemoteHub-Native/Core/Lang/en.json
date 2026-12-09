@@ -856,5 +856,19 @@
  "Все записи": "All items",
  "Подходящие ★": "Matching ★",
  "Без папки": "No folder",
- "Загрузка из Bitwarden…": "Loading from Bitwarden…"
+ "Загрузка из Bitwarden…": "Loading from Bitwarden…",
+ "Хорошо": "OK",
+ "Анонимная статистика": "Anonymous statistics",
+ "Чтобы знать, сколько людей пользуется RemoteHub и какие версии поддерживать, программа раз в сутки сообщает на fr-services.pro:": "To know how many people use RemoteHub and which versions to support, once a day the program tells fr-services.pro:",
+ "• случайный номер установки — его создала сама программа, он не связан с вами и с компьютером;": "• a random install number — made by the program itself, not linked to you or your computer;",
+ "• версию программы, язык интерфейса и версию Windows;": "• the program version, interface language and Windows version;",
+ "• тип установки: MSI или портативная.": "• the install type: MSI or portable.",
+ "IP-адрес не сохраняется. Имена, адреса серверов, логины, пароли и содержимое сессий не отправляются никогда.": "The IP address is not stored. Names, server addresses, logins, passwords and session contents are never sent.",
+ "Отключить можно здесь или в любой момент в меню «Помощь».": "You can turn it off here or at any time in the Help menu.",
+ "Политика обработки данных": "Privacy policy",
+ "Что именно отправляется:": "Exactly what is sent:",
+ "Показать запрос": "Show the request",
+ "Скрыть запрос": "Hide the request",
+ "Отправлять анонимную статистику": "Send anonymous statistics",
+ "Не отправлять": "Don't send"
 }

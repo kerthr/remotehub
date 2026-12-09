@@ -1,6 +1,6 @@
 # RemoteHub
 
-[English](#english) · [Русский](#русский) · ✉️ [it@fr-services.pro](mailto:it@fr-services.pro)
+[English](#english) · [Русский](#русский) · 🌐 [fr-services.pro/remotehub](https://fr-services.pro/remotehub) · ✉️ [it@fr-services.pro](mailto:it@fr-services.pro)
 
 ## English
 
@@ -9,7 +9,7 @@
 
 A connection manager for Windows in the spirit of Xshell / MobaXterm: SSH, Telnet, RDP, VNC, SFTP, FTP/FTPS, serial port and local consoles in tabs of a single window. The interface is in English or Russian.
 
-**[Download the latest version (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [Changelog (Russian)](CHANGELOG.md)
+**[Download the latest version (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [Changelog (Russian)](CHANGELOG.md) · [Privacy policy](https://fr-services.pro/remotehub/privacy?lang=en)
 
 ### Screenshots
 
@@ -44,7 +44,8 @@ Also:
 - Light and dark theme, 6 terminal colour schemes, full screen mode.
 - English and Russian interface (View → Language).
 - Automatic updates from GitHub releases: the installer is checked against the published SHA-256 before it runs.
-- Error report on demand (Help → Save error report…): a zip file with logs and system info, without passwords or server addresses. Nothing is sent automatically — see [Error reports](#error-reports).
+- Error report on demand (Help → Save error report…): a zip file with logs and system info, without passwords or server addresses. It is never sent automatically — see [Error reports](#error-reports).
+- Anonymous usage statistics once a day (random install number, version, language, Windows version; no IP stored), easy to turn off — see [Usage statistics](#usage-statistics).
 
 ### Installation
 
@@ -98,7 +99,7 @@ Useful extras: Tools → Bitwarden → “Find an item…”, paste or copy a pa
 
 ### Error reports
 
-RemoteHub never sends anything by itself. When something goes wrong, you decide whether to make a report and how to send it.
+RemoteHub never sends error reports by itself. When something goes wrong, you decide whether to make a report and how to send it.
 
 **How to make a report**
 
@@ -127,6 +128,26 @@ RemoteHub never sends anything by itself. When something goes wrong, you decide 
 
 The event journal is kept only in memory and disappears when the program closes. It is written to a file only when you save a report.
 
+### Usage statistics
+
+Starting with 2.6.4, RemoteHub tells us once a day that it is in use, so we know how many people use it and which versions and systems to support. It is anonymous by design:
+
+| Sent | Example |
+|---|---|
+| A random install number, made by the program itself on first start (not derived from your PC, Windows or account) | `3f9c…e21a` |
+| Program version | `2.6.4` |
+| Interface language | `ru` / `en` |
+| Windows version | `10.0.26200` |
+| Install type | `msi` / `portable` |
+
+- **Nothing else is sent**: no server names or addresses, logins, passwords, keys, session or folder names, user or computer names, terminal contents or logs.
+- **The IP address is not stored.** The server keeps the install number only as an HMAC hash with a secret key, plus the day of the first and last request (no time). Per-day activity marks are deleted after 35 days; only daily totals remain. Flood protection counts requests per address with a salt that changes every day and is then deleted.
+- **When**: nothing is sent until you close the notice shown on first start; after that at most once a day, to `https://fr-services.pro/remotehub/api/ping`. The notice can show the exact request.
+- **How to turn it off**: the "Don't send" button in the notice, or Help → clear "Send anonymous statistics", or `"Telemetry": false` in `settings.json`. Then the program never contacts that address.
+- Error reports are not affected: they are still made only by the button and stay on your PC.
+
+Full policy: [fr-services.pro/remotehub/privacy](https://fr-services.pro/remotehub/privacy). The server code is in [`site/`](site/).
+
 ### Building from source
 
 Requires the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) and Windows 10/11.
@@ -151,6 +172,7 @@ The MSI is written to `Installer\out`.
 | `RemoteHub-Native` | current version (2.x): own terminal emulator, no WebView. Detailed description (Russian) in [RemoteHub-Native/README.md](RemoteHub-Native/README.md) |
 | `RemoteHub` | first version (1.0) on WebView2 and xterm.js. No longer developed |
 | `Installer` | WiX installer project and MSI build script |
+| `site` | the fr-services.pro/remotehub site: landing page, privacy policy, statistics endpoint and page; `site/deploy.sh` puts it on the server |
 
 ### Contact
 
@@ -169,7 +191,7 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 
 Менеджер подключений для Windows в духе Xshell / MobaXterm: SSH, Telnet, RDP, VNC, SFTP, FTP/FTPS, COM-порт и локальные консоли во вкладках одного окна.
 
-**[Скачать последнюю версию (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [История версий](CHANGELOG.md)
+**[Скачать последнюю версию (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [История версий](CHANGELOG.md) · [Политика обработки данных](https://fr-services.pro/remotehub/privacy?lang=ru)
 
 ### Скриншоты
 
@@ -204,7 +226,8 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 - Светлая и тёмная тема, 6 цветовых схем терминала, полноэкранный режим.
 - Русский и английский интерфейс (Вид → Язык).
 - Автообновление из релизов GitHub: установщик сверяется с опубликованной суммой SHA-256 перед запуском.
-- Отчёт об ошибке по кнопке (Помощь → Сохранить отчёт об ошибке…): zip-файл с логами и сведениями о системе, без паролей и адресов серверов. Сам ничего не отправляет — см. [Отчёт об ошибке](#отчёт-об-ошибке).
+- Отчёт об ошибке по кнопке (Помощь → Сохранить отчёт об ошибке…): zip-файл с логами и сведениями о системе, без паролей и адресов серверов. Сам его не отправляет — см. [Отчёт об ошибке](#отчёт-об-ошибке).
+- Обезличенная статистика раз в сутки (случайный номер установки, версия, язык, версия Windows; IP не хранится), отключается одной галочкой — см. [Статистика использования](#статистика-использования).
 
 ### Установка
 
@@ -258,7 +281,7 @@ RemoteHub может брать логины, пароли и SSH-ключи и�
 
 ### Отчёт об ошибке
 
-RemoteHub ничего не отправляет сам. Если что-то пошло не так, вы сами решаете, делать ли отчёт и как его передать.
+Отчёт об ошибке RemoteHub сам не отправляет. Если что-то пошло не так, вы сами решаете, делать ли отчёт и как его передать.
 
 **Как сделать отчёт**
 
@@ -287,6 +310,26 @@ RemoteHub ничего не отправляет сам. Если что-то п
 
 Журнал событий хранится только в памяти и пропадает при закрытии программы. В файл он попадает, только когда вы сохраняете отчёт.
 
+### Статистика использования
+
+С версии 2.6.4 RemoteHub раз в сутки сообщает, что он используется, — чтобы мы знали, сколько людей им пользуется и какие версии и системы поддерживать. Статистика обезличена с самого начала:
+
+| Что отправляется | Пример |
+|---|---|
+| Случайный номер установки — программа создаёт его сама при первом запуске, он не связан с ПК, Windows или учётной записью | `3f9c…e21a` |
+| Версия программы | `2.6.4` |
+| Язык интерфейса | `ru` / `en` |
+| Версия Windows | `10.0.26200` |
+| Тип установки | `msi` / `portable` |
+
+- **Больше ничего не отправляется**: ни имён и адресов серверов, ни логинов, паролей, ключей, имён сессий и папок, имени пользователя и компьютера, содержимого терминалов и логов.
+- **IP-адрес не сохраняется.** Сервер хранит номер установки только как HMAC-хеш с секретным ключом и день первого и последнего запроса (без времени). Отметки активности по дням удаляются через 35 дней, остаются только итоговые числа за день. Защита от накрутки считает запросы с адреса с солью, которая меняется каждые сутки и потом удаляется.
+- **Когда**: пока вы не закрыли уведомление, которое появляется при первом запуске, ничего не отправляется. Потом — не чаще раза в сутки, на `https://fr-services.pro/remotehub/api/ping`. В уведомлении можно посмотреть точный запрос.
+- **Как отключить**: кнопка «Не отправлять» в уведомлении, или Помощь → снять галочку «Отправлять анонимную статистику», или `"Telemetry": false` в `settings.json`. После этого программа к этому адресу не обращается.
+- Отчёт об ошибке это не меняет: он по-прежнему создаётся только по кнопке и остаётся на вашем ПК.
+
+Полная политика: [fr-services.pro/remotehub/privacy](https://fr-services.pro/remotehub/privacy). Код сервера — в папке [`site/`](site/).
+
 ### Сборка из исходников
 
 Нужен [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) и Windows 10/11.
@@ -311,6 +354,7 @@ powershell -ExecutionPolicy Bypass -File Installer\build-installer.ps1
 | `RemoteHub-Native` | текущая версия (2.x): свой эмулятор терминала, без WebView. Подробное описание в [RemoteHub-Native/README.md](RemoteHub-Native/README.md) |
 | `RemoteHub` | первая версия (1.0) на WebView2 и xterm.js. Больше не развивается |
 | `Installer` | WiX-проект установщика и скрипт сборки MSI |
+| `site` | сайт fr-services.pro/remotehub: лендинг, политика обработки данных, приём и страница статистики; `site/deploy.sh` выкладывает его на сервер |
 
 ### Контакты
 

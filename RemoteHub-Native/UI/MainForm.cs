@@ -98,6 +98,10 @@ public class MainForm : Form
             _tree.Tree.Focus();
             // a new version on GitHub (background, at most once a day)
             if (!Environment.GetCommandLineArgs().Skip(1).Any(a => a.StartsWith("--"))) UpdateUI.CheckOnStartup(this);
+            // anonymous statistics: the one-time notice a few seconds after start, then the daily signal
+            var statsDelay = new System.Windows.Forms.Timer { Interval = 4000 };
+            statsDelay.Tick += (_, _) => { statsDelay.Dispose(); StatsUI.OnStartup(this); };
+            statsDelay.Start();
             foreach (var a in Environment.GetCommandLineArgs().Skip(1))
             {
                 if (a.StartsWith("--layout=") && Enum.TryParse<PaneLayout>(a[9..], true, out var lay)) SetLayout(lay);
@@ -398,6 +402,14 @@ public class MainForm : Form
         view.DropDownItems.Add(lang);
         var autoUpd = new ToolStripMenuItem(global::RemoteHub.L.T("Проверять обновления при запуске")) { Checked = Store.Settings.CheckUpdates, CheckOnClick = true };
         autoUpd.CheckedChanged += (_, _) => { Store.Settings.CheckUpdates = autoUpd.Checked; try { Store.SaveSettings(); } catch { } };
+        var stats = new ToolStripMenuItem(global::RemoteHub.L.T("Отправлять анонимную статистику")) { Checked = Store.Settings.Telemetry, CheckOnClick = true };
+        stats.CheckedChanged += (_, _) =>
+        {
+            Store.Settings.Telemetry = stats.Checked;
+            Store.Settings.TelemetryNoticeShown = true;
+            try { Store.SaveSettings(); } catch { }
+            if (stats.Checked) Telemetry.Start();
+        };
         help.DropDownItems.AddRange(new ToolStripItem[]
         {
             Mi(global::RemoteHub.L.T("Горячие клавиши"), Icons.Keyboard, ShowShortcuts),
@@ -410,6 +422,8 @@ public class MainForm : Form
             Mi(global::RemoteHub.L.T("Страница проекта на GitHub"), null, () => UpdateUI.OpenUrl("https://github.com/" + Updater.Repo)),
             new ToolStripSeparator(),
             Mi(global::RemoteHub.L.T("Сохранить отчёт об ошибке…"), Icons.Info, () => ReportUI.Show(this)),
+            stats,
+            Mi(global::RemoteHub.L.T("Политика обработки данных"), null, () => UpdateUI.OpenUrl(Telemetry.PolicyUrl)),
             new ToolStripSeparator(),
             Mi(global::RemoteHub.L.T("О программе"), Icons.Help, () => MessageBox.Show(this, global::RemoteHub.L.F("RemoteHub {0}\nМенеджер SSH / Telnet / RDP / VNC / SFTP / FTP / Serial / локальных консолей.\n\nhttps://github.com/{1}\nДанные: ", Updater.Current, Updater.Repo) + Store.Dir, global::RemoteHub.L.T("О программе"))),
         });
