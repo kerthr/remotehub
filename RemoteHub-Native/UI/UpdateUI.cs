@@ -34,6 +34,7 @@ static class UpdateUI
         }
         catch (Exception ex)
         {
+            Diag.Error("update", "check", ex);
             Error(owner, L.T("Не удалось проверить обновления"), ex.Message);
             return;
         }
@@ -113,11 +114,13 @@ static class UpdateUI
 
         if (msi == null)
         {
+            if (error != null) Diag.Error("update", "download", error);
             if (error != null && error is not OperationCanceledException) Error(owner, L.T("Не удалось скачать обновление"), error.Message);
             return;
         }
         try
         {
+            Diag.Info("update", $"install {r.Version} ({kind})");
             Updater.StartInstall(msi, kind);
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
@@ -126,6 +129,7 @@ static class UpdateUI
         }
         catch (Exception ex)
         {
+            Diag.Error("update", "install", ex);
             Error(owner, L.T("Не удалось запустить установку"), ex.Message);
             return;
         }

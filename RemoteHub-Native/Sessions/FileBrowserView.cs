@@ -351,6 +351,7 @@ public class FileBrowserView : SessionView, IThemed
         catch (Exception ex)
         {
             fs.Dispose();
+            Diag.Error("session", Who, ex);
             SetState(ConnState.Disconnected);
             _overlayText.Text = L.T("Ошибка: ") + SshAuth.FriendlyError(ex) + L.T("\n\nДвойной щелчок — переподключить.");
             if (ex is Renci.SshNet.Common.SshAuthenticationException || ex is FluentFTP.Exceptions.FtpAuthenticationException)

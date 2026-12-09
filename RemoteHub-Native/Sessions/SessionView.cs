@@ -40,9 +40,13 @@ public abstract class SessionView : UserControl
     protected void SetState(ConnState s)
     {
         if (State == s) return;
+        Diag.Info("session", $"{Who}: {State} -> {s}");
         State = s;
         UI(() => StateChanged?.Invoke(this, EventArgs.Empty));
     }
+
+    /// <summary>Session label for logs: protocol and a short id (as in sessions.txt of a report), never the host or name.</summary>
+    protected string Who => $"{Info.Protocol} session {Info.Id[..Math.Min(6, Info.Id.Length)]}";
 
     protected void NotifyStatus() => UI(() => StatusChanged?.Invoke(this, EventArgs.Empty));
     protected void NotifyActivated() => UI(() => ActivatedByUser?.Invoke(this, EventArgs.Empty));

@@ -22,6 +22,7 @@ internal static class Program
 
         Store.Load();
         L.Init(Store.Settings.Language);
+        Diag.Info("app", $"RemoteHub {Updater.Current} started, language {L.Lang}");
         Store.Root.Name = L.T("Все сессии");   // set while loading, before the language was known
         Sessions.FileBrowserView.CleanStaleTemp();
         Theme.Set(Store.Settings.Theme);
@@ -34,9 +35,10 @@ internal static class Program
         if (ex == null) return;
         try
         {
-            File.AppendAllText(Path.Combine(Store.Dir, "error.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            File.AppendAllText(Path.Combine(Store.Dir, "error.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {Diag.Scrub(ex.ToString())}\n\n");
         }
         catch { }
-        MessageBox.Show(ex.Message, L.T("RemoteHub — ошибка"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+        try { ReportUI.ShowError(MainWin != null && !MainWin.IsDisposed ? MainWin : null, ex); }
+        catch { MessageBox.Show(ex.Message, L.T("RemoteHub — ошибка"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 }

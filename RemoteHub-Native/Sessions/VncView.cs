@@ -468,6 +468,7 @@ public class VncView : SessionView
         catch (Exception ex)
         {
             rfb.Dispose();
+            Diag.Error("session", Who, ex);
             SetState(ConnState.Disconnected);
             _msg.Text = L.T("Ошибка: ") + ex.Message + L.T("\n\nДвойной щелчок — переподключить.");
             if (ex.Message.Contains("парол", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("аутентиф", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("authentic", StringComparison.OrdinalIgnoreCase))
@@ -516,6 +517,7 @@ public class VncView : SessionView
 
     void OnClosed(string reason)
     {
+        Diag.Warn("session", $"{Who}: closed: {reason}");
         SetState(ConnState.Disconnected);
         _msg.Text = L.T("Отключено: ") + reason + L.T("\n\nДвойной щелчок — переподключить.");
         _msg.Visible = true; _msg.BringToFront();

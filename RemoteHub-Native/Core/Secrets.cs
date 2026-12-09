@@ -201,8 +201,12 @@ public static class Bitwarden
         if (stdin != null) { p.StandardInput.Write(stdin); p.StandardInput.Close(); }
         var outT = p.StandardOutput.ReadToEndAsync();
         var errT = p.StandardError.ReadToEndAsync();
-        if (!p.WaitForExit(timeoutMs)) { try { p.Kill(true); } catch { } throw new TimeoutException(L.T("bw не ответил вовремя")); }
-        return (p.ExitCode, outT.Result.Trim(), errT.Result.Trim());
+        var verb = args.Split(' ', 2)[0];   // only the command: the rest may hold an e-mail or an item id
+        if (!p.WaitForExit(timeoutMs)) { try { p.Kill(true); } catch { } Diag.Error("bitwarden", $"bw {verb}: timeout"); throw new TimeoutException(L.T("bw не ответил вовремя")); }
+        var res = (p.ExitCode, outT.Result.Trim(), errT.Result.Trim());
+        if (res.ExitCode == 0) Diag.Info("bitwarden", $"bw {verb}: ok");
+        else Diag.Warn("bitwarden", $"bw {verb}: exit {res.ExitCode}: {res.Item3.Split('\n')[0]}");
+        return res;
     }
 
     /// <summary>Returns "unauthenticated", "locked" or "unlocked" plus the account e-mail and server.</summary>

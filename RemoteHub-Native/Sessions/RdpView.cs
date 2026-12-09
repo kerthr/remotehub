@@ -432,6 +432,7 @@ public class RdpView : SessionView
         }
         catch (Exception ex)
         {
+            Diag.Error("session", Who, ex);
             SetState(ConnState.Disconnected);
             ShowOverlay(L.T("Ошибка RDP: ") + ex.Message);
         }
@@ -449,16 +450,16 @@ public class RdpView : SessionView
         var expected = _expectedKey;
         if (expected == null || string.IsNullOrEmpty(publicKey)) return true;
         var got = RdpTrust.DecodeTsKey(publicKey);
-        if (got == null) { Log(L.F("{0}: ключ сервера в неизвестном формате ({1} симв.), не сверялся", Info.Host, publicKey.Length)); return true; }
+        if (got == null) { Log(L.F("{0}: ключ сервера в неизвестном формате ({1} симв.), не сверялся", Who, publicKey.Length)); return true; }
         if (RdpTrust.SameKey(got, expected)) return true;
-        Log(L.F("{0}: ключ сервера при входе не совпал с проверенным сертификатом", Info.Host));
+        Log(L.F("{0}: ключ сервера при входе не совпал с проверенным сертификатом", Who));
         // a farm (RD Connection Broker) can legitimately redirect to another server — the user decides, "no" by default
         if (Dialogs.Confirm(L.T("Проверка сервера RDP"),
                 L.F("При входе на {0} ответил сервер с другим ключом, чем у проверенного сертификата.\n\n", Info.Host) +
                 L.T("Так бывает, если ферма RDS перенаправила вас на другой сервер. Иначе это может быть перехват соединения и пароля.\n\n") +
                 L.T("Продолжить вход?"), L.T("Продолжить"), L.T("Прервать"), defaultNo: true))
         {
-            Log(L.F("{0}: вход продолжен по решению пользователя", Info.Host));
+            Log(L.F("{0}: вход продолжен по решению пользователя", Who));
             return true;
         }
         _pollTimer.Stop();
@@ -474,7 +475,8 @@ public class RdpView : SessionView
 
     static void Log(string text)
     {
-        try { File.AppendAllText(Path.Combine(Store.Dir, "rdp.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {text}\n"); } catch { }
+        Diag.Info("rdp", text);
+        try { File.AppendAllText(Path.Combine(Store.Dir, "rdp.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {Diag.Scrub(text)}\n"); } catch { }
     }
 
     bool FollowsTab => Info.RdpResolution == "fit" && Info.RdpResize is "dynamic" or "reconnect";
@@ -554,7 +556,7 @@ public class RdpView : SessionView
 
     internal void RaiseLeftFullScreen() => UI(() => { });
 
-    internal void RaiseFatal(int code) => UI(() => { SetState(ConnState.Disconnected); ShowOverlay(L.F("Критическая ошибка RDP-клиента: {0}", code)); });
+    internal void RaiseFatal(int code) => UI(() => { Diag.Error("session", $"{Who}: RDP fatal error {code}"); SetState(ConnState.Disconnected); ShowOverlay(L.F("Критическая ошибка RDP-клиента: {0}", code)); });
 
     // Disconnect reasons that mean "credentials rejected" (NLA/CredSSP logon failures)
     static readonly HashSet<int> AuthFailures = new() { 2055, 2567, 2823, 3335, 3591, 3847, 4615, 7943, 9479 };
@@ -563,7 +565,7 @@ public class RdpView : SessionView
 
     internal void RaiseDisconnected(int reason) => UI(() =>
     {
-        Log(L.F("{0}: отключено, код {1}, последний размер {2}x{3}", Info.Host, reason, _lastSize.Width, _lastSize.Height));
+        Log(L.F("{0}: отключено, код {1}, последний размер {2}x{3}", Who, reason, _lastSize.Width, _lastSize.Height));
         if (AuthFailures.Contains(reason) || (_logonError != 0 && !_loggedIn && reason != 1))
         {
             string why = reason switch
@@ -580,6 +582,7 @@ public class RdpView : SessionView
             _pollTimer.Stop();
             Info.RuntimePassword = null;
             _authError = why;
+            Diag.Warn("session", $"{Who}: logon rejected, code {reason}: {why}");
             SetState(ConnState.Disconnected);
             ShowOverlay(why);
             BeginInvoke(Connect);
@@ -593,6 +596,7 @@ public class RdpView : SessionView
             if (!string.IsNullOrWhiteSpace(d)) text = d;
         }
         catch { }
+        Diag.Warn("session", $"{Who}: disconnected, code {reason}: {text}");
         SetState(ConnState.Disconnected);
         ShowOverlay(text);
     });

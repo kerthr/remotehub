@@ -233,6 +233,7 @@ public class TerminalView : SessionView
         catch (Exception ex)
         {
             if (gen != _generation) return;
+            Diag.Error("session", Who, ex);
             WriteLine(L.T("Ошибка: ") + SshAuth.FriendlyError(ex), "31");
             try { be.Dispose(); } catch { }
             _backend = null;
@@ -282,6 +283,7 @@ public class TerminalView : SessionView
         StopMonitors();
         try { _backend?.Dispose(); } catch { }
         _backend = null;
+        Diag.Warn("session", $"{Who}: closed: {reason}");
         if (Info.Protocol == Protocol.Local) WriteLine(L.F("[{0}] Нажмите Enter, чтобы запустить заново.", reason));
         else WriteLine(L.F("Отключено: {0}. Нажмите Enter для переподключения.", reason), "33");
         SetState(ConnState.Disconnected);

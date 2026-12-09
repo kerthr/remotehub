@@ -114,6 +114,7 @@ public class MainForm : Form
                 }
 #if TESTHOOKS
                 // test-only hooks (they change data without asking): built only with -p:DefineConstants=TESTHOOKS
+                else if (a == "--crash") BeginInvoke(() => throw new InvalidOperationException("Test error for the report: 192.0.2.10, user@example.com"));
                 else if (a == "--keytest") RunKeyTest();
                 else if (a == "--bw-preview") BeginInvoke(() => BitwardenLoginForm.Preview(this));
                 else if (a == "--xshell-crypto-selftest")
@@ -405,6 +406,8 @@ public class MainForm : Form
             Mi(global::RemoteHub.L.T("Проверить обновления"), Icons.Refresh, () => UpdateUI.CheckNow(this)),
             autoUpd,
             Mi(global::RemoteHub.L.T("Страница проекта на GitHub"), null, () => UpdateUI.OpenUrl("https://github.com/" + Updater.Repo)),
+            new ToolStripSeparator(),
+            Mi(global::RemoteHub.L.T("Сохранить отчёт об ошибке…"), Icons.Info, () => ReportUI.Show(this)),
             new ToolStripSeparator(),
             Mi(global::RemoteHub.L.T("О программе"), Icons.Help, () => MessageBox.Show(this, global::RemoteHub.L.F("RemoteHub {0}\nМенеджер SSH / Telnet / RDP / VNC / SFTP / FTP / Serial / локальных консолей.\n\nhttps://github.com/{1}\nДанные: ", Updater.Current, Updater.Repo) + Store.Dir, global::RemoteHub.L.T("О программе"))),
         });

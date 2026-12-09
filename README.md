@@ -44,6 +44,7 @@ Also:
 - Light and dark theme, 6 terminal colour schemes, full screen mode.
 - English and Russian interface (View → Language).
 - Automatic updates from GitHub releases: the installer is checked against the published SHA-256 before it runs.
+- Error report on demand (Help → Save error report…): a zip file with logs and system info, without passwords or server addresses. Nothing is sent automatically — see [Error reports](#error-reports).
 
 ### Installation
 
@@ -94,6 +95,37 @@ RemoteHub can take logins, passwords and SSH keys from Bitwarden (bitwarden.com 
 An item with a matching tag is picked automatically and is shown first (★) in the item picker. Full rules: Help → Bitwarden tags.
 
 Useful extras: Tools → Bitwarden → “Find an item…”, paste or copy a password into the terminal (Ctrl+Shift+I / U / Y; the clipboard is cleared after 30 s and kept out of clipboard history), “Save to Bitwarden” in the login window.
+
+### Error reports
+
+RemoteHub never sends anything by itself. When something goes wrong, you decide whether to make a report and how to send it.
+
+**How to make a report**
+
+- When an error happens, a window opens with the message, a “Details” block and the buttons **Save report…**, **Copy** and **Close**. The program keeps running.
+- If nothing crashed but something works wrong (a connection drops, a dialog misbehaves), use **Help → Save error report…** at any time.
+- The report window lists every file of the report, and you can read each one before saving. Click **Save…** and choose where to put the zip file (the Desktop by default).
+- After saving you can open the folder with the file, write an e-mail to [it@fr-services.pro](mailto:it@fr-services.pro) or open a [GitHub issue](https://github.com/kerthr/remotehub/issues/new) with the version and the error text already filled in. Attach the zip file yourself: mail and GitHub do not let a program attach it for you.
+
+**What is in the report**
+
+| File | Contents |
+|---|---|
+| `system.txt` | RemoteHub, Windows and .NET versions, interface language, installation type, screens, whether Bitwarden CLI and the SSH agent are found |
+| `error.txt` | the error the report was made for (with the technical details) |
+| `journal.txt` | the last 500 events: start, connections and disconnections, errors, Bitwarden commands (only the command name and result), updates |
+| `error.log`, `rdp.log` | the program's error log and RDP log, if they exist |
+| `update-install.log` | the installer log of the last automatic update, if there was one |
+| `settings.json` | settings without the connection history, known host keys and master password keys |
+| `sessions.txt` | one line per session: short id, protocol, port and which login methods are used (no names, addresses or passwords) |
+
+**What is never in the report**
+
+- passwords, keys, passphrases, Bitwarden data and terminal contents;
+- server addresses and host names: they are removed from the journal and from every log, even in old logs;
+- with the “Hide logins, e-mails, session names and the Windows user name” box (on by default), logins, e-mails, session and folder names, the PC name and the Windows user name are replaced with labels like `user-1`, `session-3`, `%USERPROFILE%`.
+
+The event journal is kept only in memory and disappears when the program closes. It is written to a file only when you save a report.
 
 ### Building from source
 
@@ -172,6 +204,7 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 - Светлая и тёмная тема, 6 цветовых схем терминала, полноэкранный режим.
 - Русский и английский интерфейс (Вид → Язык).
 - Автообновление из релизов GitHub: установщик сверяется с опубликованной суммой SHA-256 перед запуском.
+- Отчёт об ошибке по кнопке (Помощь → Сохранить отчёт об ошибке…): zip-файл с логами и сведениями о системе, без паролей и адресов серверов. Сам ничего не отправляет — см. [Отчёт об ошибке](#отчёт-об-ошибке).
 
 ### Установка
 
@@ -222,6 +255,37 @@ RemoteHub может брать логины, пароли и SSH-ключи и�
 Запись с подходящим тегом выбирается автоматически и стоит первой (★) в окне выбора записи. Все правила: Помощь → Теги Bitwarden.
 
 Ещё: Инструменты → Bitwarden → «Найти запись…», вставка и копирование пароля в терминал (Ctrl+Shift+I / U / Y; буфер очищается через 30 с и не попадает в журнал буфера обмена), «Сохранить в Bitwarden» в окне входа.
+
+### Отчёт об ошибке
+
+RemoteHub ничего не отправляет сам. Если что-то пошло не так, вы сами решаете, делать ли отчёт и как его передать.
+
+**Как сделать отчёт**
+
+- При ошибке открывается окно с сообщением, блоком «Подробности» и кнопками **«Сохранить отчёт…»**, **«Скопировать»** и **«Закрыть»**. Программа продолжает работать.
+- Если ничего не упало, но работает неправильно (обрывается подключение, странно ведёт себя окно), откройте **Помощь → «Сохранить отчёт об ошибке…»** в любой момент.
+- В окне отчёта видны все его файлы, каждый можно прочитать до сохранения. Нажмите **«Сохранить…»** и выберите, куда положить zip-файл (по умолчанию на рабочий стол).
+- После сохранения можно открыть папку с файлом, написать письмо на [it@fr-services.pro](mailto:it@fr-services.pro) или открыть [issue на GitHub](https://github.com/kerthr/remotehub/issues/new) с уже заполненными версией и текстом ошибки. Zip-файл приложите сами: почта и GitHub не дают программе сделать это за вас.
+
+**Что входит в отчёт**
+
+| Файл | Содержимое |
+|---|---|
+| `system.txt` | версии RemoteHub, Windows и .NET, язык интерфейса, тип установки, экраны, найдены ли Bitwarden CLI и SSH-агент |
+| `error.txt` | ошибка, ради которой сделан отчёт (с техническими подробностями) |
+| `journal.txt` | последние 500 событий: запуск, подключения и отключения, ошибки, команды Bitwarden (только название команды и результат), обновления |
+| `error.log`, `rdp.log` | журнал ошибок программы и журнал RDP, если они есть |
+| `update-install.log` | журнал установщика последнего автообновления, если оно было |
+| `settings.json` | настройки без истории подключений, ключей известных хостов и ключей мастер-пароля |
+| `sessions.txt` | по строке на сессию: короткий id, протокол, порт и какие способы входа используются (без имён, адресов и паролей) |
+
+**Чего в отчёте не бывает никогда**
+
+- паролей, ключей, парольных фраз, данных Bitwarden и содержимого терминалов;
+- адресов серверов и имён хостов: они вычищаются из журнала и из всех логов, даже из старых;
+- с галочкой «Скрыть логины, e-mail, имена сессий и имя пользователя Windows» (включена по умолчанию) логины, e-mail, имена сессий и папок, имя ПК и пользователя Windows заменяются метками вида `user-1`, `session-3`, `%USERPROFILE%`.
+
+Журнал событий хранится только в памяти и пропадает при закрытии программы. В файл он попадает, только когда вы сохраняете отчёт.
 
 ### Сборка из исходников
 
