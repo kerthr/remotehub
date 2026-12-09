@@ -13,7 +13,7 @@ namespace RemoteHub.Core;
 /// Sent (and nothing else): a random install id made here (32 hex, not derived from the machine or the user),
 /// the program version, the interface language (ru/en), the Windows version (e.g. 10.0.26200) and msi/portable.
 /// The server keeps only a keyed hash of the id and does not store IP addresses — see
-/// https://fr-services.pro/remotehub/privacy and site/ in the repository.
+/// https://fr-services.pro/remotehub/privacy.
 ///
 /// Nothing is sent before the user has seen the notice (<see cref="UI.StatsUI"/>), and nothing at all
 /// when Settings.Telemetry is off. Test builds (TESTHOOKS) never send.
