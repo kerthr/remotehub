@@ -91,6 +91,7 @@ public class MainForm : Form
         else if (string.IsNullOrEmpty(s.Layout) || !_ws.SetLayoutSpec(s.Layout)) SetLayout(PaneLayout.Single);
         _tools.Visible = s.ToolbarVisible; _address.Visible = s.AddressBarVisible; _status.Visible = s.StatusBarVisible; _compose.Visible = s.ComposeBarVisible;
         SyncViewMenu();
+        Shown += (_, _) => Bitwarden.WarmUp();   // bw is slow to start: ask its status before it is needed
         Shown += (_, _) =>
         {
             ArrangeSplit();

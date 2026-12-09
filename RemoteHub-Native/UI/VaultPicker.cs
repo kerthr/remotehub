@@ -8,6 +8,7 @@ public sealed class VaultPickerForm : Form
     readonly TextBox _search;
     readonly ListView _list;
     readonly TreeView _tree;
+    readonly Button _refresh;
     List<VaultItem> _all = new();
     Dictionary<string, string> _folders = new();
     readonly SessionInfo _session;
@@ -28,6 +29,7 @@ public sealed class VaultPickerForm : Form
         _search = new TextBox { Dock = DockStyle.Fill, PlaceholderText = global::RemoteHub.L.T("Поиск: имя, логин, адрес…"), Text = initialFilter ?? "" };
         var refresh = new Button { Text = global::RemoteHub.L.T("Обновить"), Dock = DockStyle.Right, Width = 90 };
         refresh.Click += (_, _) => Load_(true);
+        _refresh = refresh;
         var tagsHelp = new Button { Text = global::RemoteHub.L.T("Теги…"), Dock = DockStyle.Right, Width = 70 };
         tagsHelp.Click += (_, _) => TagsHelpForm.Show(this, _session);
         top.Controls.Add(_search); top.Controls.Add(tagsHelp); top.Controls.Add(refresh);
@@ -74,21 +76,55 @@ public sealed class VaultPickerForm : Form
         Shown += (_, _) => { if (!_demo) Load_(false); _search.Focus(); _search.SelectAll(); };
     }
 
-    void Load_(bool refresh)
+    /// <summary>
+    /// The window opens at once: what is already read is shown straight away, otherwise a "loading" line while
+    /// bw works in the background (each bw call takes seconds).
+    /// </summary>
+    async void Load_(bool refresh)
     {
+        if (!refresh)
+        {
+            var (ci, cf) = Bitwarden.Cached();
+            if (ci != null && cf != null) { Show_(ci, cf); return; }
+        }
+        _refresh.Enabled = false;
+        UseWaitCursor = true;
+        _list.Items.Clear();
+        _list.Items.Add(new ListViewItem(global::RemoteHub.L.T("Загрузка из Bitwarden…")) { ForeColor = SystemColors.GrayText });
         try
         {
-            Cursor = Cursors.WaitCursor;
-            var items = Bitwarden.Items(refresh);
-            _all = _session != null ? Bitwarden.Ranked(_session, items) : items.OrderBy(i => i.Name).ToList();
-            try { _folders = Bitwarden.Folders(refresh); } catch { _folders = new(); }   // without folders the list still works
-            FillTree();
-            Fill();
-            if (_list.Items.Count > 0) _list.Items[0].Selected = true;
-            if (_list.Items.Count == 0 && _search.TextLength > 0) { _search.Text = ""; }
+            var session = _session;
+            var (items, folders) = await Task.Run(async () =>
+            {
+                if (refresh) await Bitwarden.Reload();
+                // items and folders side by side; without folders the list still works
+                var f = Task.Run(() => { try { return Bitwarden.Folders(); } catch { return new Dictionary<string, string>(); } });
+                var i = Bitwarden.Items();
+                return (i, await f);
+            });
+            if (IsDisposed) return;
+            Show_(items, folders);
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Bitwarden"); }
-        finally { Cursor = Cursors.Default; }
+        catch (Exception ex)
+        {
+            if (IsDisposed) return;
+            _list.Items.Clear();
+            MessageBox.Show(this, ex.Message, "Bitwarden");
+        }
+        finally
+        {
+            if (!IsDisposed) { _refresh.Enabled = true; UseWaitCursor = false; }
+        }
+    }
+
+    void Show_(List<VaultItem> items, Dictionary<string, string> folders)
+    {
+        _all = _session != null ? Bitwarden.Ranked(_session, items) : items.OrderBy(i => i.Name).ToList();
+        _folders = folders ?? new();
+        FillTree();
+        Fill();
+        if (_list.Items.Count > 0) _list.Items[0].Selected = true;
+        if (_list.Items.Count == 0 && _search.TextLength > 0) { _search.Text = ""; }
     }
 
     bool _filling, _demo = false;   // _demo is set only by the test hook
@@ -197,8 +233,8 @@ public sealed class VaultPickerForm : Form
 
     void Accept()
     {
-        if (_list.SelectedItems.Count == 0) return;
-        Selected = (VaultItem)_list.SelectedItems[0].Tag;
+        if (_list.SelectedItems.Count == 0 || _list.SelectedItems[0].Tag is not VaultItem v) return;
+        Selected = v;
         DialogResult = DialogResult.OK;
     }
 
@@ -404,7 +440,7 @@ public sealed class BitwardenLoginForm : Form
     {
         if (Bitwarden.FindCli() == null) { MessageBox.Show(owner, global::RemoteHub.L.T("Bitwarden CLI (bw) не найден.\nУстановите: winget install Bitwarden.CLI — или укажите путь к bw.exe в Параметрах."), "Bitwarden"); return false; }
         (string status, string email, string server) st;
-        try { Cursor.Current = Cursors.WaitCursor; st = Bitwarden.Status(); }
+        try { Cursor.Current = Cursors.WaitCursor; st = Bitwarden.CachedStatus(); }
         catch (Exception ex) { MessageBox.Show(owner, ex.Message, "Bitwarden"); return false; }
         finally { Cursor.Current = Cursors.Default; }
         var current = !string.IsNullOrEmpty(Store.Settings.BitwardenServer) ? Store.Settings.BitwardenServer : st.server ?? "";

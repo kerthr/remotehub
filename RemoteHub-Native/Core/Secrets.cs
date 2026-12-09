@@ -157,7 +157,11 @@ public static class Bitwarden
     static List<VaultItem> _items;
     static DateTime _itemsAt;
     static Dictionary<string, string> _folders;
-    static DateTime _foldersAt;
+    /// <summary>Background sync + read of items and folders after unlock; the picker waits for it instead of starting its own.</summary>
+    static Task _loading;
+    /// <summary>Last "bw status" (raw, before the session check). Every bw call takes seconds, so it is asked in advance.</summary>
+    static (string status, string email, string server)? _status;
+    static DateTime _statusAt;
     static System.Threading.Timer _lockTimer;
     static readonly object Sync = new();
 
@@ -218,9 +222,38 @@ public static class Bitwarden
         if (code != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
         var j = JsonDocument.Parse(o).RootElement;
         string S(string n) => j.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-        var st = S("status");
-        if (st == "unlocked" && _session == null) st = "locked"; // CLI unlocked elsewhere, but we have no key
-        return (st, S("userEmail"), S("serverUrl"));
+        var raw = (S("status"), S("userEmail"), S("serverUrl"));
+        lock (Sync) { _status = raw; _statusAt = DateTime.Now; }
+        return Adjust(raw);
+    }
+
+    static (string status, string email, string server) Adjust((string status, string email, string server) s)
+    {
+        if (s.status == "unlocked" && _session == null) s.status = "locked"; // CLI unlocked elsewhere, but we have no key
+        if (s.status == "locked" && _session != null) s.status = "unlocked";
+        return s;
+    }
+
+    /// <summary>Status from the last check if it is recent, otherwise asks the CLI.</summary>
+    public static (string status, string email, string server) CachedStatus(int maxMinutes = 30)
+    {
+        lock (Sync)
+            if (_status is { } s && (DateTime.Now - _statusAt).TotalMinutes < maxMinutes) return Adjust(s);
+        return Status();
+    }
+
+    static void ForgetStatus() { lock (Sync) _status = null; }
+
+    /// <summary>
+    /// At startup, when Bitwarden is in use: asks the CLI for its status in the background, so the first
+    /// master-password prompt does not wait for it.
+    /// </summary>
+    public static void WarmUp()
+    {
+        if (IsUnlocked || FindCli() == null) return;
+        bool used = ProfileEngine.BitwardenEnabled || !string.IsNullOrEmpty(Store.Settings.BitwardenServer)
+            || Store.Root.AllSessions().Any(s => s.CredSource == "bitwarden" || !string.IsNullOrEmpty(s.BitwardenItemId));
+        if (used) Task.Run(() => { try { Status(); } catch { } });
     }
 
     public const string CloudUs = "https://vault.bitwarden.com", CloudEu = "https://vault.bitwarden.eu";
@@ -238,6 +271,7 @@ public static class Bitwarden
             throw new ArgumentException(L.T("Адрес сервера должен начинаться с https:// (например https://vault.example.ru)"));
         var server = u.GetLeftPart(UriPartial.Path).TrimEnd('/');
         if (!SafeArg(server) || server.Any(char.IsWhiteSpace)) throw new ArgumentException(L.T("Недопустимые символы в адресе сервера"));
+        ForgetStatus();
         var (code, o, e) = Run($"config server \"{server}\"");
         if (code != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
     }
@@ -264,8 +298,8 @@ public static class Bitwarden
         if (!string.IsNullOrEmpty(code)) args += $" --code {code}";
         var (rc, o, e) = Run(args, new() { ["RH_BW_MASTER"] = password }, timeoutMs: 120000);
         if (rc != 0 || string.IsNullOrWhiteSpace(o) || o.Contains(' ')) return string.IsNullOrEmpty(e) ? (o.Length > 0 ? o : L.T("Вход не выполнен")) : e;
-        lock (Sync) { _session = o.Trim(); _items = null; Touch(); }
-        try { Run("sync"); } catch { }
+        lock (Sync) { _session = o.Trim(); _items = null; _folders = null; _status = null; Touch(); }
+        StartLoad(sync: true);
         StateChanged?.Invoke();
         return null;
     }
@@ -288,7 +322,7 @@ public static class Bitwarden
 
     public static void Logout()
     {
-        lock (Sync) { _session = null; _items = null; }
+        lock (Sync) { _session = null; _items = null; _folders = null; _status = null; }
         try { Run("logout"); } catch { }
         StateChanged?.Invoke();
     }
@@ -308,10 +342,10 @@ public static class Bitwarden
         lock (Sync)
         {
             _session = o.Trim();
-            _items = null;
+            _items = null; _folders = null;
             Touch();
         }
-        try { Run("sync"); } catch { }
+        StartLoad(sync: true);   // the window that asked for the vault opens at once; it waits for this load
         StateChanged?.Invoke();
     }
 
@@ -320,7 +354,7 @@ public static class Bitwarden
         lock (Sync)
         {
             if (_session != null) { try { Run("lock"); } catch { } }
-            _session = null; _items = null;
+            _session = null; _items = null; _folders = null;
             _lockTimer?.Dispose(); _lockTimer = null;
         }
         StateChanged?.Invoke();
@@ -337,42 +371,110 @@ public static class Bitwarden
         _ = minutes;
     }
 
-    public static List<VaultItem> Items(bool refresh = false)
+    /*
+     * "bw list" reads the CLI's local copy of the vault; it only changes after "bw sync" or our own writes
+     * (which drop the cache). So the cache lives while the vault is unlocked, and "Refresh" syncs and reads again.
+     */
+
+    /// <summary>Starts (or joins) the background load: optional sync, then items and folders read side by side.</summary>
+    static Task StartLoad(bool sync)
+    {
+        lock (Sync)
+        {
+            if (_loading is { IsCompleted: false }) return _loading;
+            var s = _session;
+            if (s == null) return Task.CompletedTask;
+            _loading = Task.Run(() =>
+            {
+                if (sync) { try { Run("sync"); } catch { } }
+                var a = Task.Run(() => ReadItems(s));
+                var b = Task.Run(() => ReadFolders(s));
+                try { Task.WaitAll(a, b); } catch { }   // errors show when the picker asks again
+            });
+            return _loading;
+        }
+    }
+
+    /// <summary>Gets the latest vault from the server, then reads it again (the picker's "Refresh").</summary>
+    public static Task Reload()
+    {
+        Task running;
+        lock (Sync) running = _loading is { IsCompleted: false } ? _loading : null;
+        return running != null ? running.ContinueWith(_ => StartLoad(sync: true)).Unwrap() : StartLoad(sync: true);
+    }
+
+    /// <summary>Waits for a background load in progress (if any). Not on the UI thread.</summary>
+    static void WaitLoading()
+    {
+        Task t;
+        lock (Sync) t = _loading;
+        if (t is { IsCompleted: false }) { try { t.Wait(); } catch { } }
+    }
+
+    static string SessionOrThrow()
     {
         lock (Sync)
         {
             if (_session == null) throw new InvalidOperationException(L.T("Хранилище Bitwarden заблокировано"));
             Touch();
-            if (!refresh && _items != null && (DateTime.Now - _itemsAt).TotalMinutes < 5) return _items;
-            var (code, o, e) = Run("list items");
-            if (code != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
-            _items = Parse(o);
-            _itemsAt = DateTime.Now;
-            return _items;
+            return _session;
         }
+    }
+
+    static List<VaultItem> ReadItems(string session)
+    {
+        var (code, o, e) = Run("list items");
+        if (code != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
+        var list = Parse(o);
+        lock (Sync) if (_session == session) { _items = list; _itemsAt = DateTime.Now; }
+        return list;
+    }
+
+    static Dictionary<string, string> ReadFolders(string session)
+    {
+        var (code, o, e) = Run("list folders");
+        if (code != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
+        var d = new Dictionary<string, string>();
+        foreach (var f in JsonDocument.Parse(o).RootElement.EnumerateArray())
+        {
+            // "No Folder" comes with id null
+            var id = f.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
+            var name = f.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+            if (!string.IsNullOrEmpty(id) && !string.IsNullOrWhiteSpace(name)) d[id] = name.Trim();
+        }
+        lock (Sync) if (_session == session) _folders = d;
+        return d;
+    }
+
+    /// <summary>Items already read (null if none yet), for showing a window at once.</summary>
+    public static (List<VaultItem> items, Dictionary<string, string> folders) Cached()
+    {
+        lock (Sync) return _session == null ? (null, null) : (_items, _folders);
+    }
+
+    public static List<VaultItem> Items(bool refresh = false)
+    {
+        var s = SessionOrThrow();
+        if (!refresh)
+        {
+            lock (Sync) if (_items != null) return _items;
+            WaitLoading();
+            lock (Sync) if (_items != null && _session == s) return _items;
+        }
+        return ReadItems(s);
     }
 
     /// <summary>Folder id → name. Bitwarden shows "Work/Servers" as a "Servers" folder inside "Work".</summary>
     public static Dictionary<string, string> Folders(bool refresh = false)
     {
-        lock (Sync)
+        var s = SessionOrThrow();
+        if (!refresh)
         {
-            if (_session == null) throw new InvalidOperationException(L.T("Хранилище Bitwarden заблокировано"));
-            Touch();
-            if (!refresh && _folders != null && (DateTime.Now - _foldersAt).TotalMinutes < 5) return _folders;
-            var (code, o, e) = Run("list folders");
-            if (code != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
-            var d = new Dictionary<string, string>();
-            foreach (var f in JsonDocument.Parse(o).RootElement.EnumerateArray())
-            {
-                // "No Folder" comes with id null
-                var id = f.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
-                var name = f.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
-                if (!string.IsNullOrEmpty(id) && !string.IsNullOrWhiteSpace(name)) d[id] = name.Trim();
-            }
-            _folders = d; _foldersAt = DateTime.Now;
-            return d;
+            lock (Sync) if (_folders != null) return _folders;
+            WaitLoading();
+            lock (Sync) if (_folders != null && _session == s) return _folders;
         }
+        return ReadFolders(s);
     }
 
     static List<VaultItem> Parse(string json)
@@ -666,8 +768,9 @@ public static class Bitwarden
     {
         if (IsUnlocked) return true;
         (string status, string email, string server) st;
-        try { st = Status(); }
+        try { Cursor.Current = Cursors.WaitCursor; st = CachedStatus(); }
         catch (Exception ex) { MessageBox.Show(owner, ex.Message, "Bitwarden", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+        finally { Cursor.Current = Cursors.Default; }
         if (st.status == "unauthenticated")
         {
             // first time: our sign-in window (server, e-mail/password/2FA or API key); it unlocks the vault too
@@ -686,7 +789,16 @@ public static class Bitwarden
                 Unlock(pr.Value.password);
                 return true;
             }
-            catch (Exception ex) { error = ex.Message; }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                // the remembered status was old: the CLI got logged out meanwhile → our sign-in window
+                if (ex.Message.Contains("not logged in", StringComparison.OrdinalIgnoreCase))
+                {
+                    ForgetStatus();
+                    try { if (Status().status == "unauthenticated") { LoginRequested?.Invoke(); return IsUnlocked; } } catch { }
+                }
+            }
             finally { Cursor.Current = Cursors.Default; }
         }
         return false;

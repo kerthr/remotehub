@@ -855,5 +855,6 @@
  "Отчёт помогает найти причину ошибки. Он сохраняется в zip-файл на этом ПК и никуда не отправляется сам. Ниже видно всё, что в него попадёт. Паролей, ключей, адресов серверов и содержимого терминалов в отчёте нет.": "The report helps find the cause of an error. It is saved to a zip file on this PC and is never sent anywhere by itself. Everything that goes into it is shown below. The report contains no passwords, keys, server addresses or terminal contents.",
  "Все записи": "All items",
  "Подходящие ★": "Matching ★",
- "Без папки": "No folder"
+ "Без папки": "No folder",
+ "Загрузка из Bitwarden…": "Loading from Bitwarden…"
 }
