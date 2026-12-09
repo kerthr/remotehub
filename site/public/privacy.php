@@ -59,7 +59,7 @@ $ru = $lang === 'ru';
 <li>Отметки «установка была активна в такой-то день» — только за последние 35 дней, потом удаляются. Дальше остаются только итоговые числа по дням: сколько установок было активно, сколько раз скачали программу с сайта.</li>
 <li><b>IP-адрес не сохраняется.</b> Для защиты от накрутки сервер считает число запросов в час с одного адреса. Адрес при этом превращается в хеш с солью, которая меняется каждые сутки; соль прошлых суток удаляется, после этого хеш нельзя связать с адресом. Сами счётчики живут не дольше двух часов.</li>
 </ul>
-<p>Данные используются только для общей статистики проекта (сколько людей пользуется программой, какие версии и системы). Они не продаются, не передаются третьим лицам, не объединяются с другими данными и не используются для рекламы. Доступ к странице статистики есть только у владельца проекта (пароль и одноразовый код).</p>
+<p>Данные используются только для общей статистики проекта (сколько людей пользуется программой, какие версии и системы). Они не продаются, не передаются третьим лицам, не объединяются с другими данными и не используются для рекламы. Доступ к странице статистики есть только у владельца проекта.</p>
 <p>Код, который принимает и хранит эти данные, открыт: <a href="https://github.com/kerthr/remotehub/tree/main/site">github.com/kerthr/remotehub/tree/main/site</a>.</p>
 
 <h2>3. Другие обращения программы в сеть</h2>
@@ -111,7 +111,7 @@ $ru = $lang === 'ru';
 <li>"This installation was active on day X" marks — for the last 35 days only, then deleted. After that only daily totals remain: how many installations were active, how many times the program was downloaded from the site.</li>
 <li><b>The IP address is not stored.</b> To protect against flooding the server counts requests per hour from one address. The address is turned into a hash with a salt that changes every day; past salts are deleted, after which the hash cannot be linked to an address. The counters themselves live no longer than two hours.</li>
 </ul>
-<p>The data is used only for overall project statistics (how many people use the program, which versions and systems). It is not sold, not shared with third parties, not combined with other data and not used for advertising. Only the project owner can open the statistics page (password and one-time code).</p>
+<p>The data is used only for overall project statistics (how many people use the program, which versions and systems). It is not sold, not shared with third parties, not combined with other data and not used for advertising. Only the project owner can open the statistics page.</p>
 <p>The code that receives and stores this data is open: <a href="https://github.com/kerthr/remotehub/tree/main/site">github.com/kerthr/remotehub/tree/main/site</a>.</p>
 
 <h2>3. Other network requests of the program</h2>
