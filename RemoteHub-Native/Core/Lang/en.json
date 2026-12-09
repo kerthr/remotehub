@@ -852,5 +852,8 @@
  "**Версия:** {0}\n**Windows:** {1}\n\n**Что делал(а):**\n\n\n**Ошибка:**\n```\n{2}\n```\n\nФайл отчёта `{3}` — перетащите его сюда.": "**Version:** {0}\n**Windows:** {1}\n\n**What I was doing:**\n\n\n**Error:**\n```\n{2}\n```\n\nReport file `{3}`: drag it here.",
  "Сохранить отчёт об ошибке…": "Save error report…",
  "Скрыть логины, e-mail, имена сессий и имя пользователя Windows (рекомендуется)": "Hide logins, e-mails, session names and the Windows user name (recommended)",
- "Отчёт помогает найти причину ошибки. Он сохраняется в zip-файл на этом ПК и никуда не отправляется сам. Ниже видно всё, что в него попадёт. Паролей, ключей, адресов серверов и содержимого терминалов в отчёте нет.": "The report helps find the cause of an error. It is saved to a zip file on this PC and is never sent anywhere by itself. Everything that goes into it is shown below. The report contains no passwords, keys, server addresses or terminal contents."
+ "Отчёт помогает найти причину ошибки. Он сохраняется в zip-файл на этом ПК и никуда не отправляется сам. Ниже видно всё, что в него попадёт. Паролей, ключей, адресов серверов и содержимого терминалов в отчёте нет.": "The report helps find the cause of an error. It is saved to a zip file on this PC and is never sent anywhere by itself. Everything that goes into it is shown below. The report contains no passwords, keys, server addresses or terminal contents.",
+ "Все записи": "All items",
+ "Подходящие ★": "Matching ★",
+ "Без папки": "No folder"
 }

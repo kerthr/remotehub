@@ -443,6 +443,7 @@ public class SessionDialog : Form
         s.VncScale = _vncScale.Checked; s.VncViewOnly = _vncView.Checked; s.VncShared = _vncShared.Checked;
         s.FtpEncryption = _ftpEnc.Text; s.FtpPassive = _ftpPassive.Checked; s.RemoteStartPath = _remotePath.Text.Trim();
         s.SerialPort = _com.Text.Trim(); s.BaudRate = (int)_baud.Value; s.DataBits = (int)_dataBits.Value; s.Parity = _parity.Text; s.StopBits = _stop.Text;
+        try { ProfileEngine.AddHostTag(s); } catch { }   // the bound profile learns this server's address as a tag
         return true;
     }
 }

@@ -146,6 +146,49 @@ public static class ProfileEngine
         return L.F("Отправлено в Bitwarden: {0}, получено: {1}.", pushed, pulled);
     }
 
+    static readonly char[] TagSeps = { ' ', '\n', '\r', ',', ';', '\t' };
+
+    /// <summary>
+    /// A session bound to a profile adds "protocol-host" (e.g. ssh-10.0.0.5) to the profile's tags, so the profile
+    /// is also found for that server by its tag. Nothing is added when a tag for this host is already there
+    /// (also ssh-/sftp- for each other, or an exact user@host one). True if the tag was added.
+    /// </summary>
+    public static bool AddHostTag(SessionInfo s, bool save = true)
+    {
+        if (s == null || s.CredSource != "profile" || string.IsNullOrEmpty(s.CredProfileId)) return false;
+        if (s.Protocol is Protocol.Local or Protocol.Serial) return false;
+        var host = (s.Host ?? "").Trim();
+        if (host.Length == 0 || host.Any(char.IsWhiteSpace)) return false;
+        var p = Store.Profiles.FirstOrDefault(x => x.Id == s.CredProfileId);
+        if (p == null) return false;
+
+        var protos = s.Protocol switch
+        {
+            Protocol.SSH => new[] { "ssh", "sftp" },
+            Protocol.SFTP => new[] { "sftp", "ssh" },
+            Protocol.FTP => new[] { "ftp", "ftps" },
+            _ => new[] { s.Protocol.ToString().ToLowerInvariant() }
+        };
+        var have = (p.Tags ?? "").Split(TagSeps, StringSplitOptions.RemoveEmptyEntries);
+        bool covered = have.Any(tok => protos.Any(pr =>
+            tok.Equals($"{pr}-{host}", StringComparison.OrdinalIgnoreCase) ||
+            (tok.StartsWith(pr + "-", StringComparison.OrdinalIgnoreCase) && tok.EndsWith("@" + host, StringComparison.OrdinalIgnoreCase))));
+        if (covered) return false;
+
+        var tags = (p.Tags ?? "").TrimEnd();
+        p.Tags = (tags.Length > 0 ? tags + "\n" : "") + $"{protos[0]}-{host}";
+        p.Modified = DateTime.Now;
+        Diag.Info("profile", "host tag added to a profile");
+        if (!save) return true;
+        Store.SaveProfiles();
+        // automatic sync: update the vault copy now if it is open; otherwise the next sync does it
+        if (Store.Settings.ProfileSync == "auto" && Store.Settings.ProfileStorage != "pc" && Bitwarden.IsUnlocked)
+        {
+            try { PushOne(p, null, Bitwarden.EnsureFolder(Store.Settings.BitwardenFolder)); Store.SaveProfiles(); } catch { }
+        }
+        return true;
+    }
+
     /// <summary>Runs on unlock / startup when sync is automatic.</summary>
     public static void AutoSyncIfDue(IWin32Window owner)
     {

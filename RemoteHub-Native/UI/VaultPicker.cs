@@ -7,7 +7,9 @@ public sealed class VaultPickerForm : Form
 {
     readonly TextBox _search;
     readonly ListView _list;
+    readonly TreeView _tree;
     List<VaultItem> _all = new();
+    Dictionary<string, string> _folders = new();
     readonly SessionInfo _session;
     public VaultItem Selected { get; private set; }
 
@@ -19,8 +21,8 @@ public sealed class VaultPickerForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false; MinimizeBox = false;
-        ClientSize = new Size(640, 420);
-        MinimumSize = new Size(480, 300);
+        ClientSize = new Size(860, 460);
+        MinimumSize = new Size(600, 320);
 
         var top = new Panel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(8, 6, 8, 4) };
         _search = new TextBox { Dock = DockStyle.Fill, PlaceholderText = global::RemoteHub.L.T("Поиск: имя, логин, адрес…"), Text = initialFilter ?? "" };
@@ -37,6 +39,21 @@ public sealed class VaultPickerForm : Form
         _list.SmallImageList.Images.Add("key", Icons.Glyph(Icons.Lock, Color.FromArgb(46, 160, 67)));
         _list.DoubleClick += (_, _) => Accept();
 
+        // folders as a tree, like the session tree in the main window
+        _tree = new TreeView
+        {
+            Dock = DockStyle.Fill, HideSelection = false, ShowLines = true, ShowRootLines = true, ItemHeight = 20,
+            ImageList = new ImageList { ImageSize = new Size(16, 16), ColorDepth = ColorDepth.Depth32Bit },
+        };
+        _tree.ImageList.Images.Add("folder", Icons.FolderIcon());
+        _tree.ImageList.Images.Add("all", Icons.Glyph(Icons.Lock, Color.FromArgb(23, 93, 220)));
+        _tree.ImageList.Images.Add("match", Icons.Glyph(Icons.Link, Color.FromArgb(46, 160, 67)));
+        _tree.ImageList.Images.Add("none", Icons.Glyph(Icons.Document, Color.Gray));
+        _tree.AfterSelect += (_, _) => { if (!_filling) Fill(); };
+        var split = new SplitContainer { Dock = DockStyle.Fill, FixedPanel = FixedPanel.Panel1, SplitterWidth = 5 };
+        split.Panel1.Controls.Add(_tree);
+        split.Panel2.Controls.Add(_list);
+
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
         var cancel = new Button { Text = global::RemoteHub.L.T("Отмена"), DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
         var ok = new Button { Text = global::RemoteHub.L.T("Выбрать"), Size = new Size(90, 28) };
@@ -44,7 +61,8 @@ public sealed class VaultPickerForm : Form
         bottom.Controls.Add(cancel); bottom.Controls.Add(ok);
         CancelButton = cancel;
 
-        Controls.Add(_list); Controls.Add(bottom); Controls.Add(top);
+        Controls.Add(split); Controls.Add(bottom); Controls.Add(top);
+        Load += (_, _) => { try { split.SplitterDistance = LogicalToDeviceUnits(220); } catch { } };
         _search.TextChanged += (_, _) => Fill();
         _search.KeyDown += (_, e) =>
         {
@@ -53,7 +71,7 @@ public sealed class VaultPickerForm : Form
         };
         _list.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { Accept(); e.SuppressKeyPress = true; } };
         Theme.Apply(this);
-        Shown += (_, _) => { Load_(false); _search.Focus(); _search.SelectAll(); };
+        Shown += (_, _) => { if (!_demo) Load_(false); _search.Focus(); _search.SelectAll(); };
     }
 
     void Load_(bool refresh)
@@ -63,6 +81,8 @@ public sealed class VaultPickerForm : Form
             Cursor = Cursors.WaitCursor;
             var items = Bitwarden.Items(refresh);
             _all = _session != null ? Bitwarden.Ranked(_session, items) : items.OrderBy(i => i.Name).ToList();
+            try { _folders = Bitwarden.Folders(refresh); } catch { _folders = new(); }   // without folders the list still works
+            FillTree();
             Fill();
             if (_list.Items.Count > 0) _list.Items[0].Selected = true;
             if (_list.Items.Count == 0 && _search.TextLength > 0) { _search.Text = ""; }
@@ -71,12 +91,93 @@ public sealed class VaultPickerForm : Form
         finally { Cursor = Cursors.Default; }
     }
 
+    bool _filling, _demo = false;   // _demo is set only by the test hook
+
+#if TESTHOOKS
+    /// <summary>Test only: the picker with made-up folders and items, no vault needed.</summary>
+    public static void Demo(IWin32Window owner)
+    {
+        using var f = new VaultPickerForm("") { _demo = true };
+        f._folders = new() { ["a"] = "Работа", ["b"] = "Работа/Серверы", ["c"] = "Работа/Сеть", ["d"] = "Личное" };
+        VaultItem I(string id, string name, string user, string folder, string uri, bool tagged = false, int type = 1)
+        { var i = new VaultItem { Id = id, Name = name, User = user, FolderId = folder, Type = type, Tagged = tagged }; if (uri != null) i.Uris.Add(uri); return i; }
+        f._all = new()
+        {
+            I("1", "web-01 deploy", "deploy", "b", "ssh://192.0.2.10", tagged: true),
+            I("2", "db-01 postgres", "postgres", "b", "ssh://192.0.2.20"),
+            I("3", "core-switch", "admin", "c", "telnet://198.51.100.1"),
+            I("4", "Wi-Fi office", "", "c", null),
+            I("5", "Mail", "me@example.com", "d", "https://mail.example.com"),
+            I("6", "deploy key", "", "a", null, type: 5),
+            I("7", "Old router", "root", null, "ssh://203.0.113.1"),
+        };
+        f.FillTree(); f.Fill();
+        f.ShowDialog(owner);
+    }
+#endif
+    const string AllKey = "*all", MatchKey = "*match", NoneKey = "*none";
+
+    /// <summary>The folder path of an item ("Work/Servers"), or null when it is in no folder.</summary>
+    string PathOf(VaultItem i) => i.FolderId != null && _folders.TryGetValue(i.FolderId, out var n) ? n : null;
+
+    /// <summary>Builds the tree: all items, items matching the session, the folders (nested by "/"), no folder.</summary>
+    void FillTree()
+    {
+        var keep = _tree.SelectedNode?.Name;
+        _filling = true;
+        _tree.BeginUpdate();
+        _tree.Nodes.Clear();
+        TreeNode Node(TreeNodeCollection into, string key, string text, string image, int count)
+        {
+            var n = into.Add(key, $"{text} ({count})", image, image);
+            return n;
+        }
+        Node(_tree.Nodes, AllKey, global::RemoteHub.L.T("Все записи"), "all", _all.Count);
+        int tagged = _all.Count(i => i.Tagged);
+        if (tagged > 0) Node(_tree.Nodes, MatchKey, global::RemoteHub.L.T("Подходящие ★"), "match", tagged);
+
+        // folder paths, including parents that have no items of their own (e.g. "Work" for "Work/Servers")
+        var paths = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in _folders.Values)
+        {
+            var parts = name.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            for (int k = 1; k <= parts.Length; k++) paths.Add(string.Join("/", parts.Take(k)));
+        }
+        var nodes = new Dictionary<string, TreeNode>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in paths)
+        {
+            int cut = path.LastIndexOf('/');
+            var parent = cut > 0 && nodes.TryGetValue(path[..cut], out var pn) ? pn.Nodes : _tree.Nodes;
+            int count = _all.Count(i => PathOf(i) is { } p && (p.Equals(path, StringComparison.OrdinalIgnoreCase) || p.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase)));
+            nodes[path] = Node(parent, "f:" + path, cut > 0 ? path[(cut + 1)..] : path, "folder", count);
+        }
+        int none = _all.Count(i => PathOf(i) == null);
+        if (none > 0 && _folders.Count > 0) Node(_tree.Nodes, NoneKey, global::RemoteHub.L.T("Без папки"), "none", none);
+        _tree.ExpandAll();
+        var found = keep != null ? _tree.Nodes.Find(keep, true) : Array.Empty<TreeNode>();
+        _tree.SelectedNode = found.Length > 0 ? found[0] : _tree.Nodes[0];
+        _tree.EndUpdate();
+        _filling = false;
+    }
+
+    /// <summary>Items of the folder selected in the tree (with its subfolders).</summary>
+    bool InSelectedFolder(VaultItem i)
+    {
+        var key = _tree.SelectedNode?.Name ?? AllKey;
+        if (key == AllKey) return true;
+        if (key == MatchKey) return i.Tagged;
+        var p = PathOf(i);
+        if (key == NoneKey) return p == null;
+        var path = key[2..];
+        return p != null && (p.Equals(path, StringComparison.OrdinalIgnoreCase) || p.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase));
+    }
+
     void Fill()
     {
         var q = _search.Text.Trim();
         _list.BeginUpdate();
         _list.Items.Clear();
-        foreach (var i in _all.Where(i => q.Length == 0
+        foreach (var i in _all.Where(InSelectedFolder).Where(i => q.Length == 0
                      || (i.Name ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
                      || (i.User ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
                      || i.Uris.Any(u => u.Contains(q, StringComparison.OrdinalIgnoreCase))

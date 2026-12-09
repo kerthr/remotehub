@@ -156,6 +156,8 @@ public static class Bitwarden
     static DateTime _lastUse;
     static List<VaultItem> _items;
     static DateTime _itemsAt;
+    static Dictionary<string, string> _folders;
+    static DateTime _foldersAt;
     static System.Threading.Timer _lockTimer;
     static readonly object Sync = new();
 
@@ -347,6 +349,29 @@ public static class Bitwarden
             _items = Parse(o);
             _itemsAt = DateTime.Now;
             return _items;
+        }
+    }
+
+    /// <summary>Folder id → name. Bitwarden shows "Work/Servers" as a "Servers" folder inside "Work".</summary>
+    public static Dictionary<string, string> Folders(bool refresh = false)
+    {
+        lock (Sync)
+        {
+            if (_session == null) throw new InvalidOperationException(L.T("Хранилище Bitwarden заблокировано"));
+            Touch();
+            if (!refresh && _folders != null && (DateTime.Now - _foldersAt).TotalMinutes < 5) return _folders;
+            var (code, o, e) = Run("list folders");
+            if (code != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
+            var d = new Dictionary<string, string>();
+            foreach (var f in JsonDocument.Parse(o).RootElement.EnumerateArray())
+            {
+                // "No Folder" comes with id null
+                var id = f.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
+                var name = f.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                if (!string.IsNullOrEmpty(id) && !string.IsNullOrWhiteSpace(name)) d[id] = name.Trim();
+            }
+            _folders = d; _foldersAt = DateTime.Now;
+            return d;
         }
     }
 
@@ -589,6 +614,7 @@ public static class Bitwarden
                 return f.GetProperty("id").GetString();
         var (cc, co, ce) = Run("create folder", stdin: Enc64(new { name }));
         if (cc != 0) throw new Exception(string.IsNullOrEmpty(ce) ? co : ce);
+        lock (Sync) _folders = null;
         return JsonDocument.Parse(co).RootElement.GetProperty("id").GetString();
     }
 

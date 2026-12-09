@@ -494,6 +494,8 @@ public class AppSettings
     public DateTime? ProfileSyncedAt { get; set; }
     /// <summary>One-time 2.4.4 fix of Light terminal schemes set by an accidental mouse-wheel scroll.</summary>
     public bool SchemeFixDone { get; set; }
+    /// <summary>Host tags were added once to the profiles of sessions bound before 2.6.2.</summary>
+    public bool HostTagsDone { get; set; }
     /// <summary>Check GitHub for a new version at startup (at most once a day).</summary>
     public bool CheckUpdates { get; set; } = true;
     public DateTime? UpdateCheckedAt { get; set; }

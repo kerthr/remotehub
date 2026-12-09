@@ -114,6 +114,7 @@ public class MainForm : Form
                 }
 #if TESTHOOKS
                 // test-only hooks (they change data without asking): built only with -p:DefineConstants=TESTHOOKS
+                else if (a == "--vaultdemo") BeginInvoke(() => VaultPickerForm.Demo(this));
                 else if (a == "--crash") BeginInvoke(() => throw new InvalidOperationException("Test error for the report: 192.0.2.10, user@example.com"));
                 else if (a == "--keytest") RunKeyTest();
                 else if (a == "--bw-preview") BeginInvoke(() => BitwardenLoginForm.Preview(this));

@@ -24,6 +24,19 @@ internal static class Program
         L.Init(Store.Settings.Language);
         Diag.Info("app", $"RemoteHub {Updater.Current} started, language {L.Lang}");
         Store.Root.Name = L.T("Все сессии");   // set while loading, before the language was known
+        if (!Store.Settings.HostTagsDone)
+        {
+            // sessions bound to a profile before host tags existed: tag their profiles once
+            try
+            {
+                bool any = false;
+                foreach (var s in Store.Root.AllSessions()) any |= ProfileEngine.AddHostTag(s, save: false);
+                if (any) Store.SaveProfiles();
+            }
+            catch { }
+            Store.Settings.HostTagsDone = true;
+            try { Store.SaveSettings(); } catch { }
+        }
         Sessions.FileBrowserView.CleanStaleTemp();
         Theme.Set(Store.Settings.Theme);
         MainWin = new MainForm();

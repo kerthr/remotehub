@@ -69,7 +69,7 @@ public sealed class ProfilesDialog : Form
             DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = Font.Height * 2 + 14
         };
         _list.DrawItem += DrawProfile;
-        _list.SelectedIndexChanged += (_, _) => { LoadSelected(); _list.Invalidate(); };
+        _list.SelectedIndexChanged += (_, _) => { if (_renaming) return; LoadSelected(); _list.Invalidate(); };
         _list.Resize += (_, _) => _list.Invalidate();
 
         var leftBtns = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 76, ColumnCount = 2, RowCount = 2, Padding = new Padding(0, 6, 0, 0) };
@@ -331,6 +331,8 @@ public sealed class ProfilesDialog : Form
         SetEditor(true);
     }
 
+    bool _renaming;
+
     void CommitCurrent()
     {
         if (_current == null || _loading) return;
@@ -343,7 +345,14 @@ public sealed class ProfilesDialog : Form
         _current.Tags = _tags.Text;
         _current.RuntimePassword = _pass.Text;   // held until SaveAll applies storage rules
         int i = _work.IndexOf(_current);
-        if (i >= 0 && (string)_list.Items[i] != _current.Name) _list.Items[i] = _current.Name;
+        if (i >= 0 && (string)_list.Items[i] != _current.Name)
+        {
+            // replacing a ListBox item re-selects it; without the guard the editor reloaded on every key press
+            // and the "Name" box lost what was typed (trimmed text, caret at the start)
+            _renaming = true;
+            try { _list.Items[i] = _current.Name; if (_list.SelectedIndex != i) _list.SelectedIndex = i; }
+            finally { _renaming = false; }
+        }
         _list.Invalidate();
     }
 
