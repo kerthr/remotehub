@@ -1,0 +1,22 @@
+# build output
+bin/
+obj/
+*-publish/
+Installer/build/
+Installer/out/
+*.msi
+*.wixpdb
+
+# tools downloaded by the installer script
+.tools/
+
+# IDE / OS
+.vs/
+.vscode/
+*.user
+*.suo
+Thumbs.db
+
+# local data of a portable run
+data/
+portable.txt

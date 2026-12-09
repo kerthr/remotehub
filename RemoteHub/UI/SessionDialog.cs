@@ -1,0 +1,340 @@
+using System.IO.Ports;
+using RemoteHub.Core;
+
+namespace RemoteHub.UI;
+
+/// <summary>Session properties: category list on the left, page on the right (Xshell style).</summary>
+public class SessionDialog : Form
+{
+    readonly SessionInfo _s;
+    readonly ListBox _cats;
+    readonly Panel _host;
+    readonly Dictionary<string, Control> _pages = new();
+
+    // General
+    TextBox _name, _host_, _desc;
+    ComboBox _proto;
+    NumericUpDown _port;
+    // Auth
+    TextBox _user, _pass, _keyFile, _keyPass, _domain;
+    CheckBox _savePass, _useKey;
+    // Terminal
+    ComboBox _enc, _font, _scheme, _cursor, _termType;
+    NumericUpDown _fontSize, _scroll, _keepAlive;
+    CheckBox _copySel, _rcPaste, _sysmon;
+    TextBox _startup;
+    // Local
+    ComboBox _shell; TextBox _startDir;
+    // Tunnels
+    TextBox _forwards;
+    // RDP
+    ComboBox _rdpRes, _rdpDepth, _rdpSound, _rdpKbd;
+    CheckBox _rdpClip, _rdpDrives, _rdpPrinters, _rdpAdmin, _rdpNla;
+    // VNC
+    CheckBox _vncView, _vncScale, _vncShared;
+    // FTP
+    ComboBox _ftpEnc; CheckBox _ftpPassive; TextBox _remotePath;
+    // Serial
+    ComboBox _com, _parity, _stop; NumericUpDown _baud, _dataBits;
+
+    public SessionDialog(SessionInfo s, bool isNew)
+    {
+        _s = s;
+        Text = isNew ? "Новая сессия" : "Свойства сессии — " + s.Name;
+        Font = new Font("Segoe UI", 9f);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        StartPosition = FormStartPosition.CenterParent;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MinimizeBox = false; ShowInTaskbar = false;
+        ClientSize = new Size(700, 500);
+        MinimumSize = new Size(600, 420);
+
+        _cats = new ListBox { Dock = DockStyle.Left, Width = 170, IntegralHeight = false, BorderStyle = BorderStyle.None, ItemHeight = 22, DrawMode = DrawMode.OwnerDrawFixed };
+        _cats.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0) return;
+            bool sel = (e.State & DrawItemState.Selected) != 0;
+            using var b = new SolidBrush(sel ? Theme.Selected : Theme.Panel);
+            e.Graphics.FillRectangle(b, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, _cats.Items[e.Index].ToString(), Font, new Rectangle(e.Bounds.X + 10, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height), Theme.Text, TextFormatFlags.VerticalCenter);
+        };
+        _cats.SelectedIndexChanged += (_, _) => ShowPage(_cats.SelectedItem as string);
+        _host = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 10, 16, 10), AutoScroll = true };
+
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
+        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
+        var ok = new Button { Text = isNew ? "Создать" : "OK", Size = new Size(90, 28) };
+        var connect = new Button { Text = "Подключить", Size = new Size(100, 28) };
+        ok.Click += (_, _) => { if (Commit()) { DialogResult = DialogResult.OK; } };
+        connect.Click += (_, _) => { if (Commit()) { ConnectAfter = true; DialogResult = DialogResult.OK; } };
+        buttons.Controls.AddRange(new Control[] { cancel, ok, connect });
+        AcceptButton = ok; CancelButton = cancel;
+
+        var sep = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.Border };
+        Controls.Add(_host); Controls.Add(sep); Controls.Add(_cats); Controls.Add(buttons);
+
+        BuildPages();
+        Load_();
+        UpdateCats();
+        Theme.Apply(this);
+        _cats.BackColor = Theme.Panel; _host.BackColor = Theme.Panel;
+        ShowPage(_cats.SelectedItem as string); // re-apply colours to the first page now that the host colour is final
+        foreach (var p in _pages.Values) Theme.Apply(p);
+        Shown += (_, _) => { if (isNew) { _host_.Focus(); } else _name.Focus(); };
+    }
+
+    public bool ConnectAfter { get; private set; }
+
+    // -------------------------------------------------------- page building helpers
+
+    TableLayoutPanel Page(string name)
+    {
+        var t = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Padding = new Padding(0, 4, 0, 0) };
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var title = new Label { Text = name, Font = new Font("Segoe UI", 11f, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, 12) };
+        t.Controls.Add(title); t.SetColumnSpan(title, 2);
+        _pages[name] = t;
+        return t;
+    }
+
+    static T Row<T>(TableLayoutPanel t, string label, T c) where T : Control
+    {
+        var l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 8, 6) };
+        if (c is TextBox or ComboBox or NumericUpDown) { c.Anchor = AnchorStyles.Left | AnchorStyles.Right; c.Margin = new Padding(0, 3, 0, 3); }
+        t.Controls.Add(l); t.Controls.Add(c);
+        return c;
+    }
+
+    static T Wide<T>(TableLayoutPanel t, T c) where T : Control
+    {
+        c.Margin = new Padding(0, 4, 0, 4);
+        if (c is TextBox) c.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        t.Controls.Add(c); t.SetColumnSpan(c, 2);
+        return c;
+    }
+
+    static void Hint(TableLayoutPanel t, string text) =>
+        Wide(t, new Label { Text = text, AutoSize = true, ForeColor = Theme.TextDim, MaximumSize = new Size(470, 0), Margin = new Padding(0, 2, 0, 8) });
+
+    static ComboBox Combo(params string[] items)
+    {
+        var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        c.Items.AddRange(items);
+        return c;
+    }
+
+    static ComboBox EditCombo(params string[] items)
+    {
+        var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown };
+        c.Items.AddRange(items);
+        return c;
+    }
+
+    static NumericUpDown Num(int min, int max) => new() { Minimum = min, Maximum = max, Width = 100 };
+
+    void BuildPages()
+    {
+        // Connection
+        var g = Page("Соединение");
+        _name = Row(g, "Имя:", new TextBox());
+        _proto = Row(g, "Протокол:", Combo(Enum.GetNames<Protocol>()));
+        _proto.SelectedIndexChanged += (_, _) =>
+        {
+            var p = Enum.Parse<Protocol>(_proto.Text);
+            var oldDefault = Enum.GetValues<Protocol>().Any(x => ProtocolInfo.DefaultPort(x) == (int)_port.Value);
+            if (oldDefault || _port.Value == 0) _port.Value = ProtocolInfo.DefaultPort(p);
+            UpdateCats();
+        };
+        _host_ = Row(g, "Хост:", new TextBox { PlaceholderText = "IP-адрес или имя хоста" });
+        _port = Row(g, "Порт:", Num(0, 65535));
+        _desc = Row(g, "Описание:", new TextBox { Multiline = true, Height = 60 });
+        Hint(g, "Протоколы: SSH, Telnet, RDP (встроенный клиент Windows), VNC, SFTP и FTP (двухпанельный файловый менеджер), Local (локальная консоль), Serial (COM-порт).");
+
+        // Auth
+        var a = Page("Аутентификация");
+        _user = Row(a, "Пользователь:", new TextBox());
+        _domain = Row(a, "Домен (RDP):", new TextBox());
+        _pass = Row(a, "Пароль:", new TextBox { UseSystemPasswordChar = true });
+        _savePass = Wide(a, new CheckBox { Text = "Сохранить пароль (шифруется Windows DPAPI для текущего пользователя)", AutoSize = true });
+        _useKey = Wide(a, new CheckBox { Text = "Аутентификация по ключу (SSH / SFTP)", AutoSize = true });
+        var kp = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
+        kp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); kp.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _keyFile = new TextBox { Anchor = AnchorStyles.Left | AnchorStyles.Right, PlaceholderText = "%USERPROFILE%\\.ssh\\id_ed25519" };
+        var browse = new Button { Text = "…", Width = 32, Height = 24 };
+        browse.Click += (_, _) =>
+        {
+            using var d = new OpenFileDialog { Title = "Закрытый ключ", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh"), Filter = "Все файлы|*.*" };
+            if (d.ShowDialog(this) == DialogResult.OK) { _keyFile.Text = d.FileName; _useKey.Checked = true; }
+        };
+        kp.Controls.Add(_keyFile); kp.Controls.Add(browse);
+        Row(a, "Файл ключа:", kp);
+        _keyPass = Row(a, "Пароль ключа:", new TextBox { UseSystemPasswordChar = true });
+        Hint(a, "Поддерживаются ключи OpenSSH (RSA, ECDSA, Ed25519) и PuTTY .ppk. Если пароль не сохранён — он будет запрошен при подключении. Для RDP пустой пароль — запрос стандартным окном Windows.");
+
+        // Terminal
+        var t = Page("Терминал");
+        _enc = Row(t, "Кодировка:", EditCombo("utf-8", "windows-1251", "koi8-r", "cp866", "iso-8859-1"));
+        _termType = Row(t, "Тип терминала:", EditCombo("xterm-256color", "xterm", "vt100", "linux"));
+        _font = Row(t, "Шрифт:", EditCombo("", "Consolas", "Cascadia Mono", "Cascadia Code", "Courier New", "Lucida Console", "JetBrains Mono", "Fira Code"));
+        _fontSize = Row(t, "Размер шрифта (0 = общий):", Num(0, 48));
+        _scheme = Row(t, "Цветовая схема:", Combo("", "Xshell", "Dark", "Light", "Solarized", "Monokai", "Green"));
+        _cursor = Row(t, "Курсор:", Combo("block", "underline", "bar"));
+        _scroll = Row(t, "Буфер прокрутки (строк):", Num(100, 1000000));
+        _keepAlive = Row(t, "Keepalive (сек, 0 = выкл):", Num(0, 3600));
+        _copySel = Wide(t, new CheckBox { Text = "Копировать при выделении", AutoSize = true });
+        _rcPaste = Wide(t, new CheckBox { Text = "Правый клик — вставка (как в PuTTY), иначе контекстное меню", AutoSize = true });
+        _sysmon = Wide(t, new CheckBox { Text = "Показывать нагрузку сервера в строке состояния (Linux)", AutoSize = true });
+        _startup = Row(t, "Команда после входа:", new TextBox { Multiline = true, Height = 50 });
+
+        // Local shell
+        var l = Page("Локальная оболочка");
+        _shell = Row(l, "Команда:", EditCombo("powershell.exe", "pwsh.exe", "cmd.exe", "wsl.exe", "ssh.exe user@host", @"C:\Program Files\Git\bin\bash.exe --login -i"));
+        _startDir = Row(l, "Рабочая папка:", new TextBox());
+
+        // Tunnels
+        var f = Page("Туннели SSH");
+        _forwards = Wide(f, new TextBox { Multiline = true, Height = 140, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 9.5f), Width = 470 });
+        Hint(f, "По одному правилу в строке:\n  L 8080 localhost:80        — локальный проброс\n  L 0.0.0.0:3390 10.0.0.5:3389\n  R 9000 localhost:22         — удалённый проброс\n  D 1080                     — SOCKS-прокси");
+
+        // RDP
+        var r = Page("RDP");
+        _rdpRes = Row(r, "Разрешение:", EditCombo("fit", "fullscreen", "1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440"));
+        Hint(r, "fit — подстраивать под размер вкладки (динамически), fullscreen — на весь экран, или ШxВ.");
+        _rdpDepth = Row(r, "Глубина цвета:", Combo("15", "16", "24", "32"));
+        _rdpSound = Row(r, "Звук:", Combo("Воспроизводить здесь", "На удалённом компьютере", "Не воспроизводить"));
+        _rdpKbd = Row(r, "Сочетания Windows:", Combo("На этом компьютере", "На удалённом компьютере", "Только в полноэкранном режиме"));
+        _rdpClip = Wide(r, new CheckBox { Text = "Общий буфер обмена", AutoSize = true });
+        _rdpDrives = Wide(r, new CheckBox { Text = "Подключать локальные диски", AutoSize = true });
+        _rdpPrinters = Wide(r, new CheckBox { Text = "Подключать принтеры", AutoSize = true });
+        _rdpNla = Wide(r, new CheckBox { Text = "Проверка подлинности на уровне сети (NLA / CredSSP)", AutoSize = true });
+        _rdpAdmin = Wide(r, new CheckBox { Text = "Административный сеанс (/admin)", AutoSize = true });
+
+        // VNC
+        var v = Page("VNC");
+        _vncScale = Wide(v, new CheckBox { Text = "Масштабировать под размер окна", AutoSize = true });
+        _vncView = Wide(v, new CheckBox { Text = "Только просмотр", AutoSize = true });
+        _vncShared = Wide(v, new CheckBox { Text = "Общий сеанс (не отключать других)", AutoSize = true });
+        Hint(v, "Пароль VNC задаётся на странице «Аутентификация». Кодировки: ZRLE, Hextile, CopyRect, Raw.");
+
+        // FTP / SFTP
+        var p = Page("Файлы (SFTP/FTP)");
+        _ftpEnc = Row(p, "Шифрование FTP:", Combo("none", "explicit", "implicit"));
+        _ftpPassive = Wide(p, new CheckBox { Text = "Пассивный режим FTP", AutoSize = true });
+        _remotePath = Row(p, "Начальная папка:", new TextBox { PlaceholderText = "домашняя по умолчанию" });
+
+        // Serial
+        var sp = Page("Последовательный порт");
+        _com = Row(sp, "Порт:", EditCombo(SafePorts()));
+        _baud = Row(sp, "Скорость:", Num(50, 4000000));
+        _dataBits = Row(sp, "Биты данных:", Num(5, 8));
+        _parity = Row(sp, "Чётность:", Combo(Enum.GetNames<Parity>()));
+        _stop = Row(sp, "Стоп-биты:", Combo("One", "OnePointFive", "Two"));
+    }
+
+    static string[] SafePorts() { try { return SerialPort.GetPortNames(); } catch { return Array.Empty<string>(); } }
+
+    void UpdateCats()
+    {
+        var p = Enum.TryParse<Protocol>(_proto.Text, out var x) ? x : Protocol.SSH;
+        var sel = _cats.SelectedItem as string;
+        var list = new List<string> { "Соединение" };
+        if (p is not (Protocol.Local or Protocol.Serial or Protocol.Telnet)) list.Add("Аутентификация");
+        if (ProtocolInfo.IsTerminal(p)) list.Add("Терминал");
+        if (p == Protocol.Local) list.Add("Локальная оболочка");
+        if (p == Protocol.SSH) list.Add("Туннели SSH");
+        if (p == Protocol.RDP) list.Add("RDP");
+        if (p == Protocol.VNC) list.Add("VNC");
+        if (p is Protocol.SFTP or Protocol.FTP) list.Add("Файлы (SFTP/FTP)");
+        if (p == Protocol.Serial) list.Add("Последовательный порт");
+        _cats.Items.Clear();
+        _cats.Items.AddRange(list.ToArray());
+        _cats.SelectedItem = list.Contains(sel) ? sel : list[0];
+        _host_.Enabled = ProtocolInfo.NeedsHost(p);
+        _port.Enabled = ProtocolInfo.NeedsHost(p);
+        _domain.Enabled = p == Protocol.RDP;
+        _useKey.Enabled = _keyFile.Enabled = _keyPass.Enabled = p is Protocol.SSH or Protocol.SFTP;
+    }
+
+    void ShowPage(string name)
+    {
+        if (name == null || !_pages.TryGetValue(name, out var page)) return;
+        _host.Controls.Clear();
+        _host.Controls.Add(page);
+        // colours are applied once the page sits in the host, so it inherits the host background
+        Theme.Apply(page);
+        Theme.MatchBackground(page, _host.BackColor);
+        page.PerformLayout();
+        page.Invalidate(true);
+    }
+
+    static void SetCombo(ComboBox c, string value)
+    {
+        if (c.DropDownStyle == ComboBoxStyle.DropDownList)
+        {
+            int i = c.Items.IndexOf(value ?? "");
+            c.SelectedIndex = i >= 0 ? i : (c.Items.Count > 0 ? 0 : -1);
+        }
+        else c.Text = value ?? "";
+    }
+
+    void Load_()
+    {
+        var s = _s;
+        _name.Text = s.Name;
+        SetCombo(_proto, s.Protocol.ToString());
+        _host_.Text = s.Host; _port.Value = Math.Clamp(s.Port, 0, 65535); _desc.Text = s.Description;
+        _user.Text = s.Username; _domain.Text = s.Domain;
+        var pw = s.Password;
+        _pass.Text = pw ?? ""; _savePass.Checked = !string.IsNullOrEmpty(pw);
+        _useKey.Checked = s.UseKey; _keyFile.Text = s.KeyFile; _keyPass.Text = s.KeyPassphrase ?? "";
+        SetCombo(_enc, s.Encoding); SetCombo(_termType, s.TerminalType); SetCombo(_font, s.FontFamily);
+        _fontSize.Value = Math.Clamp(s.FontSize, 0, 48); SetCombo(_scheme, s.ColorScheme); SetCombo(_cursor, s.CursorStyle);
+        _scroll.Value = Math.Clamp(s.Scrollback, 100, 1000000); _keepAlive.Value = Math.Clamp(s.KeepAliveSec, 0, 3600);
+        _copySel.Checked = s.CopyOnSelect; _rcPaste.Checked = s.RightClickPaste; _sysmon.Checked = s.SysMonitor;
+        _startup.Text = s.StartupCommand;
+        SetCombo(_shell, s.LocalShell); _startDir.Text = s.StartDirectory;
+        _forwards.Text = string.Join(Environment.NewLine, s.Forwards);
+        SetCombo(_rdpRes, s.RdpResolution); SetCombo(_rdpDepth, s.RdpColorDepth.ToString());
+        _rdpSound.SelectedIndex = Math.Clamp(s.RdpSound, 0, 2); _rdpKbd.SelectedIndex = Math.Clamp(s.RdpKeyboardHook, 0, 2);
+        _rdpClip.Checked = s.RdpClipboard; _rdpDrives.Checked = s.RdpDrives; _rdpPrinters.Checked = s.RdpPrinters; _rdpNla.Checked = s.RdpNla; _rdpAdmin.Checked = s.RdpAdmin;
+        _vncScale.Checked = s.VncScale; _vncView.Checked = s.VncViewOnly; _vncShared.Checked = s.VncShared;
+        SetCombo(_ftpEnc, s.FtpEncryption); _ftpPassive.Checked = s.FtpPassive; _remotePath.Text = s.RemoteStartPath;
+        SetCombo(_com, s.SerialPort); _baud.Value = Math.Clamp(s.BaudRate, 50, 4000000); _dataBits.Value = Math.Clamp(s.DataBits, 5, 8);
+        SetCombo(_parity, s.Parity); SetCombo(_stop, s.StopBits);
+    }
+
+    bool Commit()
+    {
+        var p = Enum.Parse<Protocol>(_proto.Text);
+        if (ProtocolInfo.NeedsHost(p) && string.IsNullOrWhiteSpace(_host_.Text))
+        {
+            _cats.SelectedIndex = 0; _host_.Focus();
+            MessageBox.Show(this, "Укажите хост.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return false;
+        }
+        var s = _s;
+        s.Protocol = p;
+        s.Host = _host_.Text.Trim();
+        s.Name = string.IsNullOrWhiteSpace(_name.Text) ? (p == Protocol.Local ? _shell.Text : s.Host) : _name.Text.Trim();
+        s.Port = (int)_port.Value; s.Description = _desc.Text;
+        s.Username = _user.Text.Trim(); s.Domain = _domain.Text.Trim();
+        if (_savePass.Checked && _pass.Text.Length > 0) s.Password = _pass.Text;
+        else { s.PasswordEnc = null; s.RuntimePassword = _pass.Text.Length > 0 ? _pass.Text : null; }
+        s.UseKey = _useKey.Checked; s.KeyFile = _keyFile.Text.Trim(); s.KeyPassphrase = _keyPass.Text.Length > 0 ? _keyPass.Text : null;
+        s.Encoding = string.IsNullOrWhiteSpace(_enc.Text) ? "utf-8" : _enc.Text.Trim(); s.TerminalType = _termType.Text.Trim();
+        s.FontFamily = _font.Text.Trim(); s.FontSize = (int)_fontSize.Value; s.ColorScheme = _scheme.Text; s.CursorStyle = _cursor.Text;
+        s.Scrollback = (int)_scroll.Value; s.KeepAliveSec = (int)_keepAlive.Value;
+        s.CopyOnSelect = _copySel.Checked; s.RightClickPaste = _rcPaste.Checked; s.SysMonitor = _sysmon.Checked;
+        s.StartupCommand = _startup.Text;
+        s.LocalShell = string.IsNullOrWhiteSpace(_shell.Text) ? "powershell.exe" : _shell.Text.Trim(); s.StartDirectory = _startDir.Text.Trim();
+        s.Forwards = _forwards.Lines.Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        s.RdpResolution = string.IsNullOrWhiteSpace(_rdpRes.Text) ? "fit" : _rdpRes.Text.Trim(); s.RdpColorDepth = int.Parse(_rdpDepth.Text);
+        s.RdpSound = _rdpSound.SelectedIndex; s.RdpKeyboardHook = _rdpKbd.SelectedIndex;
+        s.RdpClipboard = _rdpClip.Checked; s.RdpDrives = _rdpDrives.Checked; s.RdpPrinters = _rdpPrinters.Checked; s.RdpNla = _rdpNla.Checked; s.RdpAdmin = _rdpAdmin.Checked;
+        s.VncScale = _vncScale.Checked; s.VncViewOnly = _vncView.Checked; s.VncShared = _vncShared.Checked;
+        s.FtpEncryption = _ftpEnc.Text; s.FtpPassive = _ftpPassive.Checked; s.RemoteStartPath = _remotePath.Text.Trim();
+        s.SerialPort = _com.Text.Trim(); s.BaudRate = (int)_baud.Value; s.DataBits = (int)_dataBits.Value; s.Parity = _parity.Text; s.StopBits = _stop.Text;
+        return true;
+    }
+}

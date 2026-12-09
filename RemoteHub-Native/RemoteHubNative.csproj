@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>RemoteHubNative</AssemblyName>
+    <RootNamespace>RemoteHub</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>CA1416;SYSLIB0021;SYSLIB0022;SYSLIB0014;WFO1000;WFO5001</NoWarn>
+    <Version>2.5.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Product>RemoteHub</Product>
+    <Company>RemoteHub</Company>
+    <AssemblyTitle>RemoteHub — менеджер подключений SSH, RDP, VNC, SFTP</AssemblyTitle>
+    <Description>Менеджер подключений SSH / Telnet / RDP / VNC / SFTP / FTP / Serial</Description>
+    <Copyright>RemoteHub</Copyright>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SSH.NET" Version="2026.0.1" />
+    <PackageReference Include="FluentFTP" Version="52.1.0" />
+    <PackageReference Include="Microsoft.Management.Infrastructure" Version="3.0.0" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.6.2" />
+    <PackageReference Include="System.IO.Ports" Version="9.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,410 @@
+using RemoteHub.Core;
+
+namespace RemoteHub.UI;
+
+/// <summary>Search-and-pick window for Bitwarden logins and SSH keys.</summary>
+public sealed class VaultPickerForm : Form
+{
+    readonly TextBox _search;
+    readonly ListView _list;
+    List<VaultItem> _all = new();
+    readonly SessionInfo _session;
+    public VaultItem Selected { get; private set; }
+
+    VaultPickerForm(string initialFilter, SessionInfo session = null)
+    {
+        _session = session;
+        Text = "Bitwarden — выбор записи";
+        Font = new Font("Segoe UI", 9f);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = false; MinimizeBox = false;
+        ClientSize = new Size(640, 420);
+        MinimumSize = new Size(480, 300);
+
+        var top = new Panel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(8, 6, 8, 4) };
+        _search = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Поиск: имя, логин, адрес…", Text = initialFilter ?? "" };
+        var refresh = new Button { Text = "Обновить", Dock = DockStyle.Right, Width = 90 };
+        refresh.Click += (_, _) => Load_(true);
+        var tagsHelp = new Button { Text = "Теги…", Dock = DockStyle.Right, Width = 70 };
+        tagsHelp.Click += (_, _) => TagsHelpForm.Show(this, _session);
+        top.Controls.Add(_search); top.Controls.Add(tagsHelp); top.Controls.Add(refresh);
+
+        _list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false };
+        _list.Columns.Add("Название", 200); _list.Columns.Add("Логин", 140); _list.Columns.Add("Адрес", 200); _list.Columns.Add("Тип", 70);
+        _list.SmallImageList = new ImageList { ImageSize = new Size(16, 16), ColorDepth = ColorDepth.Depth32Bit };
+        _list.SmallImageList.Images.Add("login", Icons.Glyph(Icons.People, Color.FromArgb(23, 93, 220)));
+        _list.SmallImageList.Images.Add("key", Icons.Glyph(Icons.Lock, Color.FromArgb(46, 160, 67)));
+        _list.DoubleClick += (_, _) => Accept();
+
+        var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
+        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
+        var ok = new Button { Text = "Выбрать", Size = new Size(90, 28) };
+        ok.Click += (_, _) => Accept();
+        bottom.Controls.Add(cancel); bottom.Controls.Add(ok);
+        CancelButton = cancel;
+
+        Controls.Add(_list); Controls.Add(bottom); Controls.Add(top);
+        _search.TextChanged += (_, _) => Fill();
+        _search.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Down && _list.Items.Count > 0) { _list.Focus(); _list.Items[0].Selected = true; e.Handled = true; }
+            if (e.KeyCode == Keys.Enter) { if (_list.SelectedItems.Count == 0 && _list.Items.Count > 0) _list.Items[0].Selected = true; Accept(); e.SuppressKeyPress = true; }
+        };
+        _list.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { Accept(); e.SuppressKeyPress = true; } };
+        Theme.Apply(this);
+        Shown += (_, _) => { Load_(false); _search.Focus(); _search.SelectAll(); };
+    }
+
+    void Load_(bool refresh)
+    {
+        try
+        {
+            Cursor = Cursors.WaitCursor;
+            var items = Bitwarden.Items(refresh);
+            _all = _session != null ? Bitwarden.Ranked(_session, items) : items.OrderBy(i => i.Name).ToList();
+            Fill();
+            if (_list.Items.Count > 0) _list.Items[0].Selected = true;
+            if (_list.Items.Count == 0 && _search.TextLength > 0) { _search.Text = ""; }
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Bitwarden"); }
+        finally { Cursor = Cursors.Default; }
+    }
+
+    void Fill()
+    {
+        var q = _search.Text.Trim();
+        _list.BeginUpdate();
+        _list.Items.Clear();
+        foreach (var i in _all.Where(i => q.Length == 0
+                     || (i.Name ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                     || (i.User ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                     || i.Uris.Any(u => u.Contains(q, StringComparison.OrdinalIgnoreCase))
+                     || (i.Notes ?? "").Contains(q, StringComparison.OrdinalIgnoreCase)
+                     || i.Fields.Any(f => f.Contains(q, StringComparison.OrdinalIgnoreCase)))
+                 .Take(500))
+        {
+            var li = new ListViewItem((i.Tagged ? "★ " : "") + (i.Name ?? ""), i.IsSshKey ? "key" : "login") { Tag = i };
+            if (i.Tagged) li.Font = new Font(_list.Font, FontStyle.Bold);
+            li.SubItems.Add(i.User ?? "");
+            li.SubItems.Add(i.IsSshKey ? (i.Fingerprint ?? "") : string.Join(", ", i.Uris));
+            li.SubItems.Add(i.IsSshKey ? "SSH-ключ" : "Логин");
+            _list.Items.Add(li);
+        }
+        _list.EndUpdate();
+    }
+
+    void Accept()
+    {
+        if (_list.SelectedItems.Count == 0) return;
+        Selected = (VaultItem)_list.SelectedItems[0].Tag;
+        DialogResult = DialogResult.OK;
+    }
+
+    /// <summary>Pick for a session: items tagged "ssh-host…" / matching the address come first; no pre-filter.</summary>
+    public static VaultItem Pick(IWin32Window owner, SessionInfo session)
+    {
+        if (!Bitwarden.EnsureUnlocked(owner)) return null;
+        using var f = new VaultPickerForm("", session);
+        return f.ShowDialog(owner) == DialogResult.OK ? f.Selected : null;
+    }
+
+    public static VaultItem Pick(IWin32Window owner, string filter)
+    {
+        if (!Bitwarden.EnsureUnlocked(owner)) return null;
+        using var f = new VaultPickerForm(filter);
+        return f.ShowDialog(owner) == DialogResult.OK ? f.Selected : null;
+    }
+}
+
+/// <summary>
+/// Our own Bitwarden sign-in window: server (cloud US/EU or self-hosted / Vaultwarden),
+/// e-mail + master password with 2FA, or a personal API key. The console is only a fallback.
+/// </summary>
+public sealed class BitwardenLoginForm : Form
+{
+    readonly RadioButton _us, _eu, _own, _byPass, _byKey;
+    readonly TextBox _url, _email, _pass, _code, _clientId, _secret, _pass2;
+    readonly ComboBox _method;
+    readonly Label _status, _error;
+    readonly Panel _passPanel, _keyPanel;
+    readonly Button _ok, _sendCode;
+    readonly (string status, string email, string server) _st;
+    readonly Action<string> _openConsole;
+
+    BitwardenLoginForm((string status, string email, string server) st, string current, Action<string> openConsole)
+    {
+        _st = st; _openConsole = openConsole;
+        Text = "Вход в Bitwarden";
+        Font = new Font("Segoe UI", 9f);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = false; ShowInTaskbar = false;
+        StartPosition = FormStartPosition.CenterParent;
+        ClientSize = new Size(500, 560);
+
+        int y = 12;
+        Control Add(Control c, int x = 16, int w = 0) { c.Location = new Point(x, y); if (w > 0) c.Width = w; Controls.Add(c); return c; }
+        void Next(int dy = 26) => y += dy;
+
+        _status = (Label)Add(new Label { AutoSize = true, MaximumSize = new Size(470, 0), Text = st.status == "unauthenticated" ? "Вход в Bitwarden CLI не выполнен." : $"Сейчас: {st.email} на {(string.IsNullOrEmpty(st.server) ? "bitwarden.com" : st.server)} ({(st.status == "unlocked" ? "разблокировано" : "заблокировано")})." });
+        Next(28);
+        Add(new Label { Text = "Сервер", AutoSize = true, Font = new Font(Font, FontStyle.Bold) }); Next(22);
+        _us = (RadioButton)Add(new RadioButton { Text = "Bitwarden Cloud (bitwarden.com)", AutoSize = true }); Next(22);
+        _eu = (RadioButton)Add(new RadioButton { Text = "Bitwarden Cloud EU (bitwarden.eu)", AutoSize = true }); Next(22);
+        _own = (RadioButton)Add(new RadioButton { Text = "Свой сервер (self-hosted / Vaultwarden):", AutoSize = true }); Next(24);
+        _url = (TextBox)Add(new TextBox { PlaceholderText = "https://vault.example.ru" }, 34, 450); Next(36);
+
+        Add(new Label { Text = "Способ входа", AutoSize = true, Font = new Font(Font, FontStyle.Bold) }); Next(22);
+        var modeBox = new Panel { Location = new Point(16, y), Size = new Size(470, 24) };
+        _byPass = new RadioButton { Text = "E-mail и мастер-пароль", AutoSize = true, Location = new Point(0, 0), Checked = true };
+        _byKey = new RadioButton { Text = "API-ключ (без 2FA)", AutoSize = true, Location = new Point(220, 0) };
+        modeBox.Controls.Add(_byPass); modeBox.Controls.Add(_byKey);
+        Controls.Add(modeBox); Next(30);
+
+        // --- e-mail + password + 2FA
+        _passPanel = new Panel { Location = new Point(16, y), Size = new Size(470, 150) };
+        Label L(Panel p, string t, int py) { var l = new Label { Text = t, AutoSize = true, Location = new Point(0, py + 3) }; p.Controls.Add(l); return l; }
+        L(_passPanel, "E-mail:", 0);
+        _email = new TextBox { Location = new Point(130, 0), Width = 340, Text = st.email ?? "" };
+        L(_passPanel, "Мастер-пароль:", 30);
+        _pass = new TextBox { Location = new Point(130, 30), Width = 340, UseSystemPasswordChar = true };
+        L(_passPanel, "Двухэтапный вход:", 62);
+        _method = new ComboBox { Location = new Point(130, 60), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList };
+        _method.Items.AddRange(new object[] { "Нет", "Приложение-аутентификатор (TOTP)", "Код на e-mail", "YubiKey (OTP)" });
+        _method.SelectedIndex = 0;
+        L(_passPanel, "Код:", 94);
+        _code = new TextBox { Location = new Point(130, 92), Width = 160, Enabled = false };
+        _sendCode = new Button { Text = "Отправить код на e-mail", Location = new Point(300, 91), Width = 170, Height = 25, Visible = false };
+        _sendCode.Click += (_, _) => SendEmailCode();
+        _method.SelectedIndexChanged += (_, _) => { _code.Enabled = _method.SelectedIndex > 0; _sendCode.Visible = _method.SelectedIndex == 2; };
+        _passPanel.Controls.AddRange(new Control[] { _email, _pass, _method, _code, _sendCode });
+        Controls.Add(_passPanel);
+
+        // --- API key
+        _keyPanel = new Panel { Location = new Point(16, y), Size = new Size(470, 150), Visible = false };
+        L(_keyPanel, "client_id:", 0);
+        _clientId = new TextBox { Location = new Point(130, 0), Width = 340, PlaceholderText = "user.xxxxxxxx-…" };
+        L(_keyPanel, "client_secret:", 30);
+        _secret = new TextBox { Location = new Point(130, 30), Width = 340, UseSystemPasswordChar = true };
+        L(_keyPanel, "Мастер-пароль:", 60);
+        _pass2 = new TextBox { Location = new Point(130, 60), Width = 340, UseSystemPasswordChar = true };
+        var hint = new Label { Text = "API-ключ: веб-хранилище → Настройки → Безопасность → Ключи → «Посмотреть API-ключ». Мастер-пароль нужен, чтобы разблокировать хранилище.", Location = new Point(0, 92), AutoSize = true, MaximumSize = new Size(470, 0) };
+        _keyPanel.Controls.AddRange(new Control[] { _clientId, _secret, _pass2, hint });
+        Controls.Add(_keyPanel);
+        Next(156);
+
+        _error = (Label)Add(new Label { AutoSize = true, MaximumSize = new Size(470, 0), ForeColor = Color.IndianRed });
+        Next(46);
+
+        var console = new Button { Text = "Через консоль…", Location = new Point(16, y), Size = new Size(130, 28) };
+        console.Click += (_, _) => ViaConsole();
+        _ok = new Button { Text = "Войти", Location = new Point(300, y), Size = new Size(90, 28) };
+        _ok.Click += async (_, _) => await DoLogin();
+        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Location = new Point(396, y), Size = new Size(90, 28) };
+        Controls.AddRange(new Control[] { console, _ok, cancel });
+        AcceptButton = _ok; CancelButton = cancel;
+        ClientSize = new Size(500, y + 42);
+
+        _byPass.CheckedChanged += (_, _) => { _passPanel.Visible = _byPass.Checked; _keyPanel.Visible = !_byPass.Checked; };
+        if (string.IsNullOrEmpty(current) || current.Contains("bitwarden.com", StringComparison.OrdinalIgnoreCase)) _us.Checked = true;
+        else if (current.Contains("bitwarden.eu", StringComparison.OrdinalIgnoreCase)) _eu.Checked = true;
+        else { _own.Checked = true; _url.Text = current; }
+        _url.Enter += (_, _) => _own.Checked = true;
+        Theme.Apply(this);
+        _error.ForeColor = Color.IndianRed;
+        Shown += (_, _) => { if (_email.TextLength == 0) _email.Focus(); else _pass.Focus(); };
+    }
+
+    string Chosen => _us.Checked ? Bitwarden.CloudUs : _eu.Checked ? Bitwarden.CloudEu : _url.Text.Trim().TrimEnd('/');
+
+    /// <summary>Points the CLI at the chosen server, logging out of another server if needed.</summary>
+    bool PrepareServer()
+    {
+        var url = Chosen;
+        if (_own.Checked && !Uri.TryCreate(url, UriKind.Absolute, out _)) { _error.Text = "Укажите адрес сервера, например https://vault.example.ru"; _url.Focus(); return false; }
+        Store.Settings.BitwardenServer = url; Store.SaveSettings();
+        var st = Bitwarden.Status();
+        if (st.status != "unauthenticated")
+        {
+            if (MessageBox.Show(this, $"Сейчас выполнен вход {st.email}. Выйти из этой учётной записи и войти заново?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
+            Bitwarden.Logout();
+        }
+        Bitwarden.SetServer(url);
+        return true;
+    }
+
+    async Task DoLogin()
+    {
+        _error.Text = "";
+        if (_byPass.Checked && (_email.TextLength == 0 || _pass.TextLength == 0)) { _error.Text = "Введите e-mail и мастер-пароль."; return; }
+        if (_byKey.Checked && (_clientId.TextLength == 0 || _secret.TextLength == 0 || _pass2.TextLength == 0)) { _error.Text = "Введите client_id, client_secret и мастер-пароль."; return; }
+        if (_byPass.Checked && _method.SelectedIndex > 0 && _code.TextLength == 0) { _error.Text = "Введите код двухэтапного входа."; _code.Focus(); return; }
+        UseWaitCursor = true; Enabled = false;
+        try
+        {
+            if (!await Task.Run(() => Dialogs.InvokeUI(PrepareServer))) return;
+            string email = _email.Text, pass = _pass.Text, code = _code.Text.Trim(), id = _clientId.Text, secret = _secret.Text, pass2 = _pass2.Text;
+            int? method = _method.SelectedIndex switch { 1 => 0, 2 => 1, 3 => 3, _ => null };
+            bool byPass = _byPass.Checked;
+            var err = await Task.Run(() => byPass ? Bitwarden.LoginWithPassword(email, pass, method, method == null ? null : code)
+                                                  : Bitwarden.LoginWithApiKey(id, secret, pass2));
+            if (err == null) { DialogResult = DialogResult.OK; return; }
+            _error.Text = Friendly(err);
+        }
+        catch (Exception ex) { _error.Text = Friendly(ex.Message); }
+        finally { UseWaitCursor = false; Enabled = true; }
+    }
+
+    static string Friendly(string e)
+    {
+        var l = e.ToLowerInvariant();
+        if (l.Contains("two-step") || l.Contains("two step") || l.Contains("2fa")) return "Нужен код двухэтапного входа: выберите способ и введите код.";
+        if (l.Contains("new device") || l.Contains("device verification")) return "Сервер требует подтвердить новое устройство кодом из письма. Войдите по API-ключу или через консоль.";
+        if (l.Contains("username or password is incorrect") || l.Contains("invalid_grant")) return "Неверный e-mail или мастер-пароль.";
+        if (l.Contains("captcha")) return "Сервер запросил капчу. Войдите по API-ключу.";
+        return e.Length > 400 ? e[..400] : e;
+    }
+
+    async void SendEmailCode()
+    {
+        if (_email.TextLength == 0 || _pass.TextLength == 0) { _error.Text = "Сначала введите e-mail и мастер-пароль."; return; }
+        UseWaitCursor = true; Enabled = false;
+        try
+        {
+            if (!await Task.Run(() => Dialogs.InvokeUI(PrepareServer))) return;
+            string email = _email.Text, pass = _pass.Text;
+            await Task.Run(() => Bitwarden.RequestEmailCode(email, pass));
+            _error.Text = "Код отправлен на почту (если включён двухэтапный вход по e-mail). Введите его и нажмите «Войти».";
+            _code.Focus();
+        }
+        catch (Exception ex) { _error.Text = Friendly(ex.Message); }
+        finally { UseWaitCursor = false; Enabled = true; }
+    }
+
+    void ViaConsole()
+    {
+        try { if (!PrepareServer()) return; }
+        catch (Exception ex) { _error.Text = Friendly(ex.Message); return; }
+        var cli = Bitwarden.FindCli();
+        _openConsole($"cmd.exe /k \"echo Сервер: {Chosen} & \"{cli}\" login\"");
+        DialogResult = DialogResult.Cancel;
+    }
+
+    /// <summary>Test hook: shows the window without talking to the CLI.</summary>
+    public static void Preview(IWin32Window owner)
+    {
+        using var f = new BitwardenLoginForm(("unauthenticated", null, null), "https://vault.example.ru", _ => { });
+        f.ShowDialog(owner);
+    }
+
+    /// <summary>Shows the sign-in window. Returns true when the vault ended up logged in and unlocked.</summary>
+    public static bool Run(IWin32Window owner, Action<string> openConsole)
+    {
+        if (Bitwarden.FindCli() == null) { MessageBox.Show(owner, "Bitwarden CLI (bw) не найден.\nУстановите: winget install Bitwarden.CLI — или укажите путь к bw.exe в Параметрах.", "Bitwarden"); return false; }
+        (string status, string email, string server) st;
+        try { Cursor.Current = Cursors.WaitCursor; st = Bitwarden.Status(); }
+        catch (Exception ex) { MessageBox.Show(owner, ex.Message, "Bitwarden"); return false; }
+        finally { Cursor.Current = Cursors.Default; }
+        var current = !string.IsNullOrEmpty(Store.Settings.BitwardenServer) ? Store.Settings.BitwardenServer : st.server ?? "";
+        using var f = new BitwardenLoginForm(st, current, openConsole);
+        var ok = f.ShowDialog(owner) == DialogResult.OK;
+        if (ok) MessageBox.Show(owner, "Вход в Bitwarden выполнен, хранилище разблокировано.", "Bitwarden");
+        return ok;
+    }
+}
+
+/// <summary>Quick vault actions used from terminals and menus.</summary>
+public static class VaultActions
+{
+    static System.Windows.Forms.Timer _clearTimer;
+    static string _copied;
+
+    /// <summary>Picks a login item, pre-filtered by the session host (linked item first). Null if cancelled.</summary>
+    public static VaultItem PickPassword(SessionInfo s, IWin32Window owner)
+    {
+        if (!Bitwarden.EnsureUnlocked(owner)) return null;
+        VaultItem it = null;
+        try { if (!string.IsNullOrEmpty(s?.BitwardenItemId)) it = Bitwarden.Find(s); } catch { }
+        if (it is { IsSshKey: false } && it.Password != null && (ModifierKeysShift() == false)) return it;
+        it = s != null ? VaultPickerForm.Pick(owner, s) : VaultPickerForm.Pick(owner, "");
+        if (it == null) return null;
+        if (it.IsSshKey || string.IsNullOrEmpty(it.Password))
+        {
+            MessageBox.Show(owner, "В выбранной записи нет пароля.", "Bitwarden");
+            return null;
+        }
+        return it;
+    }
+
+    static bool ModifierKeysShift() => (Control.ModifierKeys & Keys.Shift) != 0 && (Control.ModifierKeys & Keys.Control) == 0;
+
+    /// <summary>
+    /// Puts a secret on the clipboard without Windows clipboard history / cloud sync, and wipes it after <paramref name="seconds"/>.
+    /// </summary>
+    public static void CopySecret(string secret, int seconds = 30)
+    {
+        var d = new DataObject();
+        d.SetText(secret, TextDataFormat.UnicodeText);
+        d.SetData("ExcludeClipboardContentFromMonitorProcessing", new MemoryStream(new byte[] { 1, 0, 0, 0 }));
+        d.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[] { 0, 0, 0, 0 }));
+        d.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[] { 0, 0, 0, 0 }));
+        try { Clipboard.SetDataObject(d, false, 5, 50); } catch { return; }
+        _copied = secret;
+        _clearTimer?.Dispose();
+        _clearTimer = new System.Windows.Forms.Timer { Interval = seconds * 1000 };
+        _clearTimer.Tick += (_, _) =>
+        {
+            _clearTimer.Dispose(); _clearTimer = null;
+            try { if (Clipboard.ContainsText() && Clipboard.GetText() == _copied) Clipboard.Clear(); } catch { }
+            _copied = null;
+        };
+        _clearTimer.Start();
+    }
+
+    /// <summary>On exit: a password still waiting to be wiped is wiped now.</summary>
+    public static void ClearPending()
+    {
+        if (_copied == null) return;
+        try { if (Clipboard.ContainsText() && Clipboard.GetText() == _copied) Clipboard.Clear(); } catch { }
+        _copied = null;
+    }
+}
+
+/// <summary>Resolves session credentials from the configured source before connecting.</summary>
+public static class Vault
+{
+    /// <summary>Returns false if the user cancelled. Runs on the UI thread.</summary>
+    public static bool Prepare(SessionInfo s)
+    {
+        if (s.CredSource == "profile") return ProfileEngine.Apply(s, Program.MainWin);
+        if (s.CredSource != "bitwarden") return true;
+        var owner = (IWin32Window)Program.MainWin;
+        if (!Bitwarden.EnsureUnlocked(owner)) return false;
+        VaultItem item;
+        try { item = Bitwarden.Find(s); }
+        catch (Exception ex) { MessageBox.Show(owner, ex.Message, "Bitwarden"); return false; }
+        if (item == null)
+        {
+            item = VaultPickerForm.Pick(owner, s);
+            if (item == null) return false;
+            s.BitwardenItemId = item.Id; s.BitwardenItemName = item.Name;
+            Program.MainWin?.SaveSessionChanges(s);
+        }
+        Apply(s, item);
+        return true;
+    }
+
+    public static void Apply(SessionInfo s, VaultItem item)
+    {
+        if (!string.IsNullOrEmpty(item.User))
+        {
+            var u = item.User;
+            int bs = u.IndexOf('\\');
+            if (bs > 0 && s.Protocol == Protocol.RDP) { s.Domain = u[..bs]; u = u[(bs + 1)..]; }
+            s.Username = u;
+        }
+        if (item.IsSshKey) { s.RuntimeKeyText = item.PrivateKey; s.RuntimePassword = null; }
+        else s.RuntimePassword = item.Password ?? "";
+    }
+}

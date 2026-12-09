@@ -1,0 +1,84 @@
+<!--
+  RemoteHub installer (WiX Toolset 5).
+  Build with build-installer.ps1: it publishes a self-contained app into build\app and runs
+  wix build -bindpath app=build\app -d Version=x.y.z
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="RemoteHub"
+           Manufacturer="RemoteHub"
+           Version="$(var.Version)"
+           UpgradeCode="6B7C2E41-9D3A-4F0B-8E21-5A4C3D2B1F70"
+           Scope="perUserOrMachine"
+           Compressed="yes"
+           Codepage="65001"
+           InstallerVersion="500">
+
+    <SummaryInformation Description="RemoteHub — менеджер подключений SSH, RDP, VNC, SFTP" />
+
+    <!-- one installed copy; newer setup replaces older, downgrade is refused -->
+    <MajorUpgrade DowngradeErrorMessage="Уже установлена более новая версия RemoteHub. Удалите её перед установкой этой версии."
+                  Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon.ico" SourceFile="..\RemoteHub-Native\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPHELPLINK" Value="https://github.com" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <!-- install folder: Program Files\RemoteHub (all users) or %LOCALAPPDATA%\Programs\RemoteHub (just me) -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="APPLICATIONFOLDER" Name="RemoteHub" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <ComponentGroup Id="AppFiles" Directory="APPLICATIONFOLDER">
+      <Files Include="!(bindpath.app)\**" />
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="D2C3E8F1-7A65-4B2C-9F10-3E4D5C6B7A81">
+      <Shortcut Id="StartMenuLink" Name="RemoteHub" Description="Менеджер подключений SSH, RDP, VNC, SFTP"
+                Target="[APPLICATIONFOLDER]RemoteHubNative.exe" WorkingDirectory="APPLICATIONFOLDER" Icon="AppIcon.ico" />
+      <RegistryValue Root="HKMU" Key="Software\RemoteHub\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopShortcutComponent" Directory="DesktopFolder" Guid="0E9B7C51-2F43-4D8A-A6B1-7C8D9E0F1A22">
+      <Shortcut Id="DesktopLink" Name="RemoteHub" Description="Менеджер подключений SSH, RDP, VNC, SFTP"
+                Target="[APPLICATIONFOLDER]RemoteHubNative.exe" WorkingDirectory="APPLICATIONFOLDER" Icon="AppIcon.ico" />
+      <RegistryValue Root="HKMU" Key="Software\RemoteHub\Installer" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="Main" Title="RemoteHub" Description="Программа и ярлык в меню «Пуск»." Level="1"
+             Display="expand" ConfigurableDirectory="APPLICATIONFOLDER" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <Feature Id="DesktopShortcut" Title="Ярлык на рабочем столе" Description="Ярлык RemoteHub на рабочем столе." Level="1">
+        <ComponentRef Id="DesktopShortcutComponent" />
+      </Feature>
+    </Feature>
+
+    <!-- close a running RemoteHub before files are replaced -->
+    <util:CloseApplication Id="CloseRemoteHub" Target="RemoteHubNative.exe" CloseMessage="yes" RebootPrompt="no" ElevatedCloseMessage="yes" />
+
+    <!-- UI: welcome + license, "for all users / just me", folder, features; Russian strings -->
+    <Property Id="ApplicationFolderName" Value="RemoteHub" />
+    <Property Id="WixAppFolder" Value="WixPerMachineFolder" />
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Запустить RemoteHub" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="SetLaunchTarget" Property="WixShellExecTarget" Value="[APPLICATIONFOLDER]RemoteHubNative.exe" />
+    <CustomAction Id="LaunchApplication" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
+
+    <UI>
+      <ui:WixUI Id="WixUI_Advanced" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="SetLaunchTarget"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" Order="1" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" Order="2" />
+    </UI>
+  </Package>
+</Wix>

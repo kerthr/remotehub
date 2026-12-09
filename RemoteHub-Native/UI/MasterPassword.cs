@@ -1,0 +1,151 @@
+using RemoteHub.Core;
+
+namespace RemoteHub.UI;
+
+/// <summary>Unlock prompt and the settings window of the optional master password.</summary>
+public static class MasterPassword
+{
+    static bool _prompting;
+
+    /// <summary>Hooks the unlock prompt and the idle-lock timer. Call once on the UI thread.</summary>
+    public static void Init(Form main)
+    {
+        Secret.UnlockPrompt = () => Dialogs.InvokeUI(() => PromptUnlock(null));
+        var t = new System.Windows.Forms.Timer { Interval = 30_000 };
+        t.Tick += (_, _) => Secret.LockIfIdle();
+        t.Start();
+        main.FormClosed += (_, _) => { t.Dispose(); Secret.Lock(); };
+    }
+
+    /// <summary>Asks for the master password until it is right or the user cancels.</summary>
+    public static bool PromptUnlock(string reason)
+    {
+        if (Secret.Unlocked) return true;
+        if (!Secret.MasterEnabled || _prompting) return false;
+        _prompting = true;
+        try
+        {
+            string err = null;
+            for (int i = 0; i < 10; i++)
+            {
+                var r = Dialogs.Password((reason ?? "Сохранённые пароли защищены мастер-паролем RemoteHub.\nВведите мастер-пароль:") +
+                                         (err == null ? "" : "\n\n" + err), false);
+                if (r == null) return false;
+                Cursor.Current = Cursors.WaitCursor;
+                bool ok = Secret.TryUnlock(r.Value.password);
+                Cursor.Current = Cursors.Default;
+                if (ok) return true;
+                err = "Неверный мастер-пароль.";
+            }
+            return false;
+        }
+        finally { _prompting = false; }
+    }
+
+    /// <summary>The "Master password" window (Tools menu).</summary>
+    public static void ShowSettings(IWin32Window owner)
+    {
+        using var f = new Form
+        {
+            Text = "Мастер-пароль", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false, Font = new Font("Segoe UI", 9f),
+            AutoScaleMode = AutoScaleMode.Dpi, ClientSize = new Size(520, 300)
+        };
+        var info = new Label { Location = new Point(14, 12), AutoSize = true, MaximumSize = new Size(492, 0) };
+        var state = new Label { Location = new Point(14, 0), AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
+        var enable = new Button { Text = "Задать мастер-пароль…", AutoSize = true, MinimumSize = new Size(0, 28) };
+        var change = new Button { Text = "Сменить…", AutoSize = true, MinimumSize = new Size(0, 28) };
+        var disable = new Button { Text = "Отключить…", AutoSize = true, MinimumSize = new Size(0, 28) };
+        var lockNow = new Button { Text = "Заблокировать сейчас", AutoSize = true, MinimumSize = new Size(0, 28) };
+        var unlock = new Button { Text = "Разблокировать…", AutoSize = true, MinimumSize = new Size(0, 28) };
+        var lblIdle = new Label { Text = "Блокировать через (мин простоя, 0 — до закрытия программы):", AutoSize = true };
+        var idle = new NumericUpDown { Minimum = 0, Maximum = 1440, Width = 70, Value = Math.Clamp(Store.Settings.MasterLockMinutes, 0, 1440) };
+        var close = new Button { Text = "Закрыть", DialogResult = DialogResult.Cancel, Size = new Size(95, 28) };
+        f.Controls.AddRange(new Control[] { info, state, enable, change, disable, lockNow, unlock, lblIdle, idle, close });
+        f.CancelButton = close;
+
+        info.Text = "Без мастер-пароля сохранённые пароли зашифрованы только средствами Windows (DPAPI): " +
+                    "их может расшифровать любая программа, запущенная под вашей учётной записью (например, вирус-стилер).\n\n" +
+                    "С мастер-паролем пароли дополнительно шифруются ключом, который открывается только мастер-паролем. " +
+                    "Его спросят при первом подключении после запуска (или после блокировки). " +
+                    "Забытый мастер-пароль не восстановить — сохранённые пароли придётся ввести заново.";
+
+        void Layout()
+        {
+            bool on = Secret.MasterEnabled, open = Secret.Unlocked;
+            state.Top = info.Bottom + 14;
+            state.Text = !on ? "Мастер-пароль не задан" : open ? "Мастер-пароль задан · пароли разблокированы" : "Мастер-пароль задан · пароли заблокированы";
+            state.ForeColor = on ? Theme.Accent : Theme.TextDim;
+            int y = state.Bottom + 12, x = 14;
+            foreach (var b in new[] { enable, unlock, change, lockNow, disable })
+            {
+                b.Visible = b == enable ? !on : b == unlock ? on && !open : on && open;
+                if (!b.Visible) continue;
+                b.Location = new Point(x, y); x += b.PreferredSize.Width + 8;
+            }
+            y += 40;
+            lblIdle.Visible = idle.Visible = on;
+            lblIdle.Location = new Point(14, y + 3); idle.Location = new Point(lblIdle.Right + 8, y);
+            if (on) y += 36;
+            close.Location = new Point(f.ClientSize.Width - 14 - close.Width, y + 6);
+            f.ClientSize = new Size(520, close.Bottom + 14);
+        }
+
+        enable.Click += (_, _) =>
+        {
+            var pw = AskNew(f, "Новый мастер-пароль");
+            if (pw == null) return;
+            try
+            {
+                Cursor.Current = Cursors.WaitCursor;
+                int n = Secret.Enable(pw);
+                MessageBox.Show(f, $"Мастер-пароль задан. Перешифровано сохранённых паролей: {n}.", "Мастер-пароль");
+            }
+            catch (Exception ex) { MessageBox.Show(f, ex.Message, "Мастер-пароль", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            finally { Cursor.Current = Cursors.Default; }
+            Layout();
+        };
+        unlock.Click += (_, _) => { PromptUnlock(null); Layout(); };
+        lockNow.Click += (_, _) => { Secret.Lock(); Layout(); };
+        change.Click += (_, _) =>
+        {
+            // confirm the current one even while unlocked: someone at an unlocked PC must not change it
+            Secret.Lock();
+            if (!PromptUnlock("Введите ТЕКУЩИЙ мастер-пароль:")) { Layout(); return; }
+            var pw = AskNew(f, "Новый мастер-пароль");
+            if (pw != null) { Secret.Change(pw); MessageBox.Show(f, "Мастер-пароль изменён.", "Мастер-пароль"); }
+            Layout();
+        };
+        disable.Click += (_, _) =>
+        {
+            if (MessageBox.Show(f, "Отключить мастер-пароль? Сохранённые пароли снова будут защищены только шифрованием Windows.",
+                    "Мастер-пароль", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            Secret.Lock();
+            if (!PromptUnlock("Введите мастер-пароль, чтобы отключить его:")) { Layout(); return; }
+            try { int n = Secret.Disable(); MessageBox.Show(f, $"Мастер-пароль отключён. Перешифровано паролей: {n}.", "Мастер-пароль"); }
+            catch (Exception ex) { MessageBox.Show(f, ex.Message, "Мастер-пароль"); }
+            Layout();
+        };
+        idle.ValueChanged += (_, _) => { Store.Settings.MasterLockMinutes = (int)idle.Value; Store.SaveSettings(); };
+
+        Theme.Apply(f);
+        Layout();
+        f.ShowDialog(owner);
+    }
+
+    /// <summary>New password typed twice; null on cancel.</summary>
+    static string AskNew(IWin32Window owner, string title)
+    {
+        string err = null;
+        while (true)
+        {
+            var a = Dialogs.Password($"{title} (не короче 8 символов):" + (err == null ? "" : "\n" + err), false);
+            if (a == null) return null;
+            if (a.Value.password.Length < 8) { err = "Слишком короткий."; continue; }
+            var b = Dialogs.Password("Повторите мастер-пароль:", false);
+            if (b == null) return null;
+            if (b.Value.password != a.Value.password) { err = "Пароли не совпали."; continue; }
+            return a.Value.password;
+        }
+    }
+}

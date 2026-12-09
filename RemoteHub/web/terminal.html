@@ -1,0 +1,154 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000; }
+  #term { position: absolute; left: 4px; top: 2px; right: 0; bottom: 0; }
+  #find { position: absolute; top: 6px; right: 22px; display: none; z-index: 10; background: #2d2d30; border: 1px solid #555;
+          padding: 4px; font: 12px "Segoe UI", sans-serif; color: #ddd; border-radius: 3px; }
+  #find input { background: #1e1e1e; color: #eee; border: 1px solid #555; padding: 2px 4px; width: 200px; outline: none; }
+  #find button { background: #3c3c3c; color: #ddd; border: 1px solid #555; padding: 1px 7px; cursor: pointer; }
+  #find button:hover { background: #505050; }
+  .xterm .xterm-viewport { overflow-y: auto; }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-thumb { background: rgba(128,128,128,.45); border-radius: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+<div id="term"></div>
+<div id="find">
+  <input id="findText" placeholder="Поиск…">
+  <button id="findPrev" title="Назад (Shift+Enter)">&#8593;</button>
+  <button id="findNext" title="Далее (Enter)">&#8595;</button>
+  <button id="findClose" title="Закрыть (Esc)">&#10005;</button>
+</div>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script src="addon-search.js"></script>
+<script src="addon-web-links.js"></script>
+<script>
+const host = window.chrome.webview;
+const post = m => host.postMessage(JSON.stringify(m));
+let term, fit, search, copyOnSelect = true, rightClickPaste = false;
+
+const schemes = {
+  Xshell: { background: '#000000', foreground: '#d4d4d4', cursor: '#00ff00', selectionBackground: '#264f78',
+    black: '#000000', red: '#cd3131', green: '#0dbc79', yellow: '#e5e510', blue: '#2472c8', magenta: '#bc3fbc', cyan: '#11a8cd', white: '#e5e5e5',
+    brightBlack: '#666666', brightRed: '#f14c4c', brightGreen: '#23d18b', brightYellow: '#f5f543', brightBlue: '#3b8eea', brightMagenta: '#d670d6', brightCyan: '#29b8db', brightWhite: '#ffffff' },
+  Dark: { background: '#1e1e1e', foreground: '#cccccc', cursor: '#aeafad', selectionBackground: '#264f78',
+    black: '#000000', red: '#cd3131', green: '#0dbc79', yellow: '#e5e510', blue: '#2472c8', magenta: '#bc3fbc', cyan: '#11a8cd', white: '#e5e5e5',
+    brightBlack: '#666666', brightRed: '#f14c4c', brightGreen: '#23d18b', brightYellow: '#f5f543', brightBlue: '#3b8eea', brightMagenta: '#d670d6', brightCyan: '#29b8db', brightWhite: '#ffffff' },
+  Light: { background: '#ffffff', foreground: '#1e1e1e', cursor: '#000000', selectionBackground: '#add6ff',
+    black: '#000000', red: '#cd3131', green: '#00bc00', yellow: '#949800', blue: '#0451a5', magenta: '#bc05bc', cyan: '#0598bc', white: '#555555',
+    brightBlack: '#666666', brightRed: '#cd3131', brightGreen: '#14ce14', brightYellow: '#b5ba00', brightBlue: '#0451a5', brightMagenta: '#bc05bc', brightCyan: '#0598bc', brightWhite: '#a5a5a5' },
+  Solarized: { background: '#002b36', foreground: '#839496', cursor: '#93a1a1', selectionBackground: '#073642',
+    black: '#073642', red: '#dc322f', green: '#859900', yellow: '#b58900', blue: '#268bd2', magenta: '#d33682', cyan: '#2aa198', white: '#eee8d5',
+    brightBlack: '#586e75', brightRed: '#cb4b16', brightGreen: '#586e75', brightYellow: '#657b83', brightBlue: '#839496', brightMagenta: '#6c71c4', brightCyan: '#93a1a1', brightWhite: '#fdf6e3' },
+  Monokai: { background: '#272822', foreground: '#f8f8f2', cursor: '#f8f8f0', selectionBackground: '#49483e',
+    black: '#272822', red: '#f92672', green: '#a6e22e', yellow: '#f4bf75', blue: '#66d9ef', magenta: '#ae81ff', cyan: '#a1efe4', white: '#f8f8f2',
+    brightBlack: '#75715e', brightRed: '#f92672', brightGreen: '#a6e22e', brightYellow: '#f4bf75', brightBlue: '#66d9ef', brightMagenta: '#ae81ff', brightCyan: '#a1efe4', brightWhite: '#f9f8f5' },
+  Green: { background: '#000000', foreground: '#00ff66', cursor: '#00ff66', selectionBackground: '#005522',
+    black: '#000000', red: '#ff5555', green: '#00ff66', yellow: '#ccff66', blue: '#33ccff', magenta: '#ff66cc', cyan: '#66ffcc', white: '#ccffcc',
+    brightBlack: '#336633', brightRed: '#ff7777', brightGreen: '#66ff99', brightYellow: '#eeff99', brightBlue: '#77ddff', brightMagenta: '#ff99dd', brightCyan: '#99ffdd', brightWhite: '#ffffff' }
+};
+
+function init(o) {
+  copyOnSelect = o.copyOnSelect; rightClickPaste = o.rightClickPaste;
+  const theme = schemes[o.scheme] || schemes.Xshell;
+  document.body.style.background = theme.background;
+  term = new Terminal({
+    fontFamily: `"${o.fontFamily}", Consolas, "Courier New", monospace`,
+    fontSize: o.fontSize, scrollback: o.scrollback, cursorStyle: o.cursorStyle, cursorBlink: true,
+    theme, allowProposedApi: true, rightClickSelectsWord: false, macOptionIsMeta: true, windowsPty: o.windowsPty ? { backend: 'conpty' } : undefined
+  });
+  fit = new FitAddon.FitAddon(); term.loadAddon(fit);
+  search = new SearchAddon.SearchAddon(); term.loadAddon(search);
+  term.loadAddon(new WebLinksAddon.WebLinksAddon((e, uri) => { if (e.ctrlKey) post({ t: 'link', d: uri }); }));
+  term.open(document.getElementById('term'));
+  doFit();
+  term.onData(d => post({ t: 'i', d }));
+  term.onBinary(d => post({ t: 'b', d: btoa(d) }));
+  term.onResize(s => post({ t: 'r', c: s.cols, r: s.rows }));
+  term.onTitleChange(t => post({ t: 'title', d: t }));
+  term.onSelectionChange(() => { if (copyOnSelect && term.hasSelection()) post({ t: 'copy', d: term.getSelection() }); });
+  term.textarea.addEventListener('focus', () => post({ t: 'focus' }));
+  term.attachCustomKeyEventHandler(onKey);
+  post({ t: 'r', c: term.cols, r: term.rows });
+  term.focus();
+}
+
+function onKey(e) {
+  if (e.type !== 'keydown') return true;
+  const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  // Copy / paste
+  if ((e.ctrlKey && e.shiftKey && k === 'C') || (e.ctrlKey && !e.shiftKey && k === 'Insert')) {
+    if (term.hasSelection()) post({ t: 'copy', d: term.getSelection() }); return false;
+  }
+  if ((e.ctrlKey && e.shiftKey && k === 'V') || (e.shiftKey && !e.ctrlKey && k === 'Insert')) { post({ t: 'paste' }); e.preventDefault(); return false; }
+  if (e.ctrlKey && e.shiftKey && k === 'F') { showFind(); return false; }
+  if (e.ctrlKey && (k === '=' || k === '+')) { setFont(term.options.fontSize + 1); return false; }
+  if (e.ctrlKey && k === '-') { setFont(term.options.fontSize - 1); return false; }
+  if (e.ctrlKey && k === '0') { post({ t: 'key', d: 'Ctrl+0' }); return false; }
+  // App shortcuts forwarded to the host
+  let name = null;
+  if (e.ctrlKey && k === 'Tab') name = e.shiftKey ? 'Ctrl+Shift+Tab' : 'Ctrl+Tab';
+  else if (e.ctrlKey && e.shiftKey && /^[A-Z]$/.test(k)) name = 'Ctrl+Shift+' + k;
+  else if (e.altKey && !e.ctrlKey && /^[1-9]$/.test(k)) name = 'Alt+' + k;
+  else if (e.altKey && k === 'Enter') name = 'Alt+Enter';
+  else if (k === 'F11') name = 'F11';
+  else if (e.ctrlKey && k === 'F4') name = 'Ctrl+F4';
+  else if (e.ctrlKey && (k === 'PageUp' || k === 'PageDown')) name = 'Ctrl+' + k;
+  if (name) { post({ t: 'key', d: name }); e.preventDefault(); return false; }
+  return true;
+}
+
+function setFont(sz) { sz = Math.max(6, Math.min(48, sz)); term.options.fontSize = sz; doFit(); post({ t: 'font', d: sz }); }
+
+function doFit() { try { fit.fit(); } catch (e) { } }
+
+window.addEventListener('resize', doFit);
+document.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (rightClickPaste && !term.hasSelection()) post({ t: 'paste' });
+  else post({ t: 'ctx', x: e.clientX, y: e.clientY, sel: term.hasSelection() });
+});
+document.addEventListener('mousedown', () => post({ t: 'focus' }), true);
+
+// Find bar
+const findBox = document.getElementById('find'), findText = document.getElementById('findText');
+const sopt = { decorations: { matchOverviewRuler: '#888', activeMatchColorOverviewRuler: '#ff0', matchBackground: '#555', activeMatchBackground: '#a60' } };
+function showFind() { findBox.style.display = 'block'; const s = term.getSelection(); if (s) findText.value = s; findText.focus(); findText.select(); }
+function hideFind() { findBox.style.display = 'none'; search.clearDecorations(); term.focus(); }
+findText.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.shiftKey ? search.findPrevious(findText.value, sopt) : search.findNext(findText.value, sopt); e.preventDefault(); }
+  if (e.key === 'Escape') hideFind();
+});
+findText.addEventListener('input', () => search.findNext(findText.value, { ...sopt, incremental: true }));
+document.getElementById('findNext').onclick = () => search.findNext(findText.value, sopt);
+document.getElementById('findPrev').onclick = () => search.findPrevious(findText.value, sopt);
+document.getElementById('findClose').onclick = hideFind;
+
+host.addEventListener('message', ev => {
+  const m = JSON.parse(ev.data);
+  switch (m.t) {
+    case 'init': init(m.o); break;
+    case 'w': term.write(m.d); break;
+    case 'paste': term.paste(m.d); break;
+    case 'focus': term.focus(); break;
+    case 'find': showFind(); break;
+    case 'clear': term.clear(); break;
+    case 'reset': term.reset(); break;
+    case 'selectAll': term.selectAll(); break;
+    case 'copySel': if (term.hasSelection()) post({ t: 'copy', d: term.getSelection(), explicit: true }); break;
+    case 'font': setFont(m.d); break;
+    case 'fontDelta': setFont(term.options.fontSize + m.d); break;
+    case 'fit': doFit(); break;
+  }
+});
+post({ t: 'ready' });
+</script>
+</body>
+</html>
