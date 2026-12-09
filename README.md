@@ -1,10 +1,94 @@
 # RemoteHub
 
+[English](#english) · [Русский](#русский)
+
+## English
+
+> [!CAUTION]
+> **Created and developed with the help of AI.** The development team is fact-checking the code to fix vulnerabilities and bugs, as well as refactoring and optimizing it, which takes time. Thank you for your patience!
+
+A connection manager for Windows in the spirit of Xshell / MobaXterm: SSH, Telnet, RDP, VNC, SFTP, FTP/FTPS, serial port and local consoles in tabs of a single window. The interface is in Russian.
+
+**[Download the latest version (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [Changelog (Russian)](CHANGELOG.md)
+
+### Features
+
+| Protocol | What it does |
+|---|---|
+| SSH | own xterm emulator (256 colours and truecolor, mouse for mc/htop, alternate screen), passwords, OpenSSH and .ppk keys, keyboard-interactive, host key verification, keepalive, L/R/D tunnels (SOCKS), command after login |
+| Telnet | with window size negotiation (NAWS) |
+| RDP | built-in Windows client (mstscax): resolution fitted to the tab, clipboard, drives, printers, sound, NLA, /admin, server certificate verification |
+| VNC | own RFB client: ZRLE, Hextile, CopyRect, Raw, scaling, Ctrl+Alt+Del |
+| SFTP / FTP / FTPS | two-panel file manager, drag and drop from Explorer, recursive transfer, chmod, editing remote files with upload on save |
+| Serial | COM port with speed and parity settings |
+| Local | PowerShell, pwsh, CMD, WSL, Git Bash via ConPTY |
+
+Also:
+
+- **Xshell-style panes.** Drag a tab to the edge of a pane and it opens next to it. Ready-made layouts: 2 × 2, 3 × 3, 4 × 4, one big pane with two small ones on the left or right, and more. Splitters are moved with the mouse, the layout is remembered.
+- Typing into all terminals at once, a command sending bar, session logging, search in the terminal.
+- DirectWrite rendering: ligatures, colour emoji, OSC 8 links. GDI is kept as a fallback.
+- Status bar: server CPU, RAM, disk and uptime (Linux over SSH, Windows over WinRM/DCOM).
+- Bitwarden / Vaultwarden: logins and passwords via Bitwarden CLI, SSH keys via the SSH agent.
+- Import from Xshell (*.xsh, credential profiles), PuTTY and .rdp; JSON export and import.
+- Light and dark theme, 6 terminal colour schemes, full screen mode.
+
+### Installation
+
+Download `RemoteHub-<version>-x64.msi` from [Releases](https://github.com/kerthr/remotehub/releases). .NET is included, nothing else needs to be installed.
+
+- During setup you choose: for all users (`Program Files`, needs administrator rights) or just for you (no rights needed).
+- A new version installs over the old one. Sessions and settings in `%APPDATA%\RemoteHub` are kept on update and on uninstall.
+- Silent install: `msiexec /i RemoteHub-2.5.0-x64.msi /qn ALLUSERS=1` (all users) or `msiexec /i RemoteHub-2.5.0-x64.msi /qn MSIINSTALLPERUSER=1 ALLUSERS=2` (current user).
+
+**Portable mode:** put an empty `portable.txt` file next to `RemoteHubNative.exe`, and sessions and settings are stored in the `data` subfolder.
+
+### Security
+
+- Passwords are stored encrypted with Windows DPAPI. A master password can be turned on in addition.
+- SSH host keys and RDP server certificates are remembered on the first connection. If a key or certificate changes, the program warns you before the password is sent.
+
+### Building from source
+
+Requires the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) and Windows 10/11.
+
+```powershell
+cd RemoteHub-Native
+dotnet build -c Release
+```
+
+The installer (MSI) is built by a script. The version is taken from `RemoteHub-Native\RemoteHubNative.csproj`; the script installs WiX Toolset 5 into the `.tools` folder if needed:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Installer\build-installer.ps1
+```
+
+The MSI is written to `Installer\out`.
+
+### Repository layout
+
+| Folder | Contents |
+|---|---|
+| `RemoteHub-Native` | current version (2.x): own terminal emulator, no WebView. Detailed description (Russian) in [RemoteHub-Native/README.md](RemoteHub-Native/README.md) |
+| `RemoteHub` | first version (1.0) on WebView2 and xterm.js. No longer developed |
+| `Installer` | WiX installer project and MSI build script |
+
+### License
+
+[MIT](LICENSE). Libraries used: SSH.NET, FluentFTP, Vortice.Windows, Microsoft.Management.Infrastructure, xterm.js (all MIT).
+
+---
+
+## Русский
+
+> [!CAUTION]
+> **Создано и разработано при помощи ИИ.** Проводится факт-чекинг кода командой разработчиков для устранения уязвимостей и багов, а также рефакторинга и оптимизации, что требует времени. Спасибо за ваше терпение!
+
 Менеджер подключений для Windows в духе Xshell / MobaXterm: SSH, Telnet, RDP, VNC, SFTP, FTP/FTPS, COM-порт и локальные консоли во вкладках одного окна.
 
 **[Скачать последнюю версию (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [История версий](CHANGELOG.md)
 
-## Возможности
+### Возможности
 
 | Протокол | Что умеет |
 |---|---|
@@ -26,7 +110,7 @@
 - Импорт из Xshell (*.xsh, профили учётных данных), PuTTY и .rdp; экспорт и импорт JSON.
 - Светлая и тёмная тема, 6 цветовых схем терминала, полноэкранный режим.
 
-## Установка
+### Установка
 
 Скачайте `RemoteHub-<версия>-x64.msi` со страницы [Releases](https://github.com/kerthr/remotehub/releases). .NET уже внутри, доустанавливать ничего не нужно.
 
@@ -36,12 +120,12 @@
 
 **Портативный режим:** положите пустой файл `portable.txt` рядом с `RemoteHubNative.exe`, и сессии с настройками будут храниться в подпапке `data`.
 
-## Безопасность
+### Безопасность
 
 - Пароли хранятся зашифрованными через Windows DPAPI. Можно дополнительно включить мастер-пароль.
 - Ключи SSH-серверов и сертификаты RDP-серверов запоминаются при первом подключении. Если ключ или сертификат сменился, программа предупреждает до отправки пароля.
 
-## Сборка из исходников
+### Сборка из исходников
 
 Нужен [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) и Windows 10/11.
 
@@ -58,7 +142,7 @@ powershell -ExecutionPolicy Bypass -File Installer\build-installer.ps1
 
 Готовый файл появится в `Installer\out`.
 
-## Структура
+### Структура
 
 | Папка | Что внутри |
 |---|---|
@@ -66,6 +150,6 @@ powershell -ExecutionPolicy Bypass -File Installer\build-installer.ps1
 | `RemoteHub` | первая версия (1.0) на WebView2 и xterm.js. Больше не развивается |
 | `Installer` | WiX-проект установщика и скрипт сборки MSI |
 
-## Лицензия
+### Лицензия
 
 [MIT](LICENSE). Используемые библиотеки: SSH.NET, FluentFTP, Vortice.Windows, Microsoft.Management.Infrastructure, xterm.js (все под MIT).
