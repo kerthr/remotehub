@@ -1,0 +1,3 @@
+# server files and scripts must keep Unix line endings
+site/** text eol=lf
+*.sh text eol=lf
