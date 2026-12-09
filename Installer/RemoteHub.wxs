@@ -25,7 +25,7 @@
 
     <Icon Id="AppIcon.ico" SourceFile="..\RemoteHub-Native\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
-    <Property Id="ARPHELPLINK" Value="https://github.com" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/kerthr/remotehub" />
     <Property Id="ARPNOREPAIR" Value="1" />
 
     <!-- install folder: Program Files\RemoteHub (all users) or %LOCALAPPDATA%\Programs\RemoteHub (just me) -->

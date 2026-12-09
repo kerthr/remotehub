@@ -133,12 +133,12 @@ public class FtpFs : IRemoteFs
         var id = $"ftps:{_s.Host}:{_s.Port}";
         var known = Store.Settings.KnownHosts.TryGetValue(id, out var k) ? k : null;
         if (known == fp) return true;
-        var why = errors.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch) ? "имя в сертификате не совпадает с адресом сервера"
-                : errors.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors) ? "сертификат не подписан доверенным центром (самоподписанный?)"
-                : "сертификат не прошёл проверку";
+        var why = errors.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch) ? L.T("имя в сертификате не совпадает с адресом сервера")
+                : errors.HasFlag(System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors) ? L.T("сертификат не подписан доверенным центром (самоподписанный?)")
+                : L.T("сертификат не прошёл проверку");
         string msg = known == null
-            ? $"FTPS {_s.Host}:{_s.Port}: {why}.\n\nКому выдан: {c2.Subject}\nКем: {c2.Issuer}\nДействует до: {c2.NotAfter:dd.MM.yyyy}\nОтпечаток: {fp}\n\nДоверять этому сертификату?"
-            : $"ВНИМАНИЕ! Сертификат FTPS-сервера {_s.Host}:{_s.Port} изменился!\n\nБыл:   {known}\nСтал:  {fp}\nКому выдан: {c2.Subject}\n\nВозможен перехват соединения и пароля. Всё равно подключиться и заменить сертификат?";
+            ? L.F("FTPS {0}:{1}: {2}.\n\nКому выдан: {3}\nКем: {4}\nДействует до: {5:dd.MM.yyyy}\nОтпечаток: {6}\n\nДоверять этому сертификату?", _s.Host, _s.Port, why, c2.Subject, c2.Issuer, c2.NotAfter, fp)
+            : L.F("ВНИМАНИЕ! Сертификат FTPS-сервера {0}:{1} изменился!\n\nБыл:   {2}\nСтал:  {3}\nКому выдан: {4}\n\nВозможен перехват соединения и пароля. Всё равно подключиться и заменить сертификат?", _s.Host, _s.Port, known, fp, c2.Subject);
         var r = UI.Dialogs.InvokeAsk(msg, known == null ? MessageBoxIcon.Question : MessageBoxIcon.Warning);
         if (r == DialogResult.Yes) { UI.Dialogs.InvokeUI(() => { Store.Settings.KnownHosts[id] = fp; Store.SaveSettings(); }); return true; }
         return r == DialogResult.No;

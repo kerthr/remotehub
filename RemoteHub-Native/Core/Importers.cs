@@ -574,17 +574,17 @@ public static class Importers
     {
         var r = new List<string>();
         if (s.Protocol == Protocol.Local && !PlainShells.Contains((s.LocalShell ?? "").Trim()))
-            r.Add($"запускает на этом ПК: {Cut(s.LocalShell)}");
+            r.Add(L.F("запускает на этом ПК: {0}", Cut(s.LocalShell)));
         if (!string.IsNullOrWhiteSpace(s.StartupCommand))
-            r.Add($"после входа выполняет на сервере: {Cut(s.StartupCommand)}");
+            r.Add(L.F("после входа выполняет на сервере: {0}", Cut(s.StartupCommand)));
         if (s.CredSource == "bitwarden")
-            r.Add("сам подставляет пароль из вашего Bitwarden для этого хоста");
+            r.Add(L.T("сам подставляет пароль из вашего Bitwarden для этого хоста"));
         if (s.UseKey && UncPath(s.KeyFile))
-            r.Add($"берёт SSH-ключ по сетевому пути {Cut(s.KeyFile)} (отдаёт этому компьютеру ваш NTLM-хэш)");
+            r.Add(L.F("берёт SSH-ключ по сетевому пути {0} (отдаёт этому компьютеру ваш NTLM-хэш)", Cut(s.KeyFile)));
         if (s.Protocol == Protocol.RDP && (s.RdpDrives || s.RdpPrinters))
-            r.Add("даёт серверу доступ к " + (s.RdpDrives ? "дискам" : "") + (s.RdpDrives && s.RdpPrinters ? " и " : "") + (s.RdpPrinters ? "принтерам" : "") + " этого ПК");
+            r.Add(L.T("даёт серверу доступ к ") + (s.RdpDrives ? L.T("дискам") : "") + (s.RdpDrives && s.RdpPrinters ? L.T(" и ") : "") + (s.RdpPrinters ? L.T("принтерам") : "") + L.T(" этого ПК"));
         if (s.Forwards.Any(f => !string.IsNullOrWhiteSpace(f)))
-            r.Add($"открывает туннели: {Cut(string.Join("; ", s.Forwards.Where(f => !string.IsNullOrWhiteSpace(f))))}");
+            r.Add(L.F("открывает туннели: {0}", Cut(string.Join("; ", s.Forwards.Where(f => !string.IsNullOrWhiteSpace(f))))));
         return r;
     }
 
@@ -619,7 +619,7 @@ public static class Importers
         // regenerate ids to avoid collisions
         void Fix(FolderNode n) { n.Id = Guid.NewGuid().ToString("N"); foreach (var s in n.Sessions) s.Id = Guid.NewGuid().ToString("N"); foreach (var c in n.Folders) Fix(c); }
         Fix(f);
-        f.Name = "Импорт — " + Path.GetFileNameWithoutExtension(file);
+        f.Name = L.T("Импорт — ") + Path.GetFileNameWithoutExtension(file);
         return f;
     }
 }

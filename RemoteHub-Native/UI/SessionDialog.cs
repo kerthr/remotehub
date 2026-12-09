@@ -65,7 +65,7 @@ public class SessionDialog : Form
     public SessionDialog(SessionInfo s, bool isNew)
     {
         _s = s;
-        Text = isNew ? "Новая сессия" : "Свойства сессии — " + s.Name;
+        Text = isNew ? L.T("Новая сессия") : L.T("Свойства сессии — ") + s.Name;
         Font = new Font("Segoe UI", 9f);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
@@ -87,9 +87,9 @@ public class SessionDialog : Form
         _host = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 10, 16, 10), AutoScroll = true };
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
-        var ok = new Button { Text = isNew ? "Создать" : "OK", Size = new Size(90, 28) };
-        var connect = new Button { Text = "Подключить", Size = new Size(100, 28) };
+        var cancel = new Button { Text = L.T("Отмена"), DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
+        var ok = new Button { Text = isNew ? L.T("Создать") : "OK", Size = new Size(90, 28) };
+        var connect = new Button { Text = L.T("Подключить"), Size = new Size(100, 28) };
         ok.Click += (_, _) => { if (Commit()) { DialogResult = DialogResult.OK; } };
         connect.Click += (_, _) => { if (Commit()) { ConnectAfter = true; DialogResult = DialogResult.OK; } };
         buttons.Controls.AddRange(new Control[] { cancel, ok, connect });
@@ -164,9 +164,9 @@ public class SessionDialog : Form
     void BuildPages()
     {
         // Connection
-        var g = Page("Соединение");
-        _name = Row(g, "Имя:", new TextBox());
-        _proto = Row(g, "Протокол:", Combo(Enum.GetNames<Protocol>()));
+        var g = Page(L.T("Соединение"));
+        _name = Row(g, L.T("Имя:"), new TextBox());
+        _proto = Row(g, L.T("Протокол:"), Combo(Enum.GetNames<Protocol>()));
         _proto.SelectedIndexChanged += (_, _) =>
         {
             var p = Enum.Parse<Protocol>(_proto.Text);
@@ -174,46 +174,46 @@ public class SessionDialog : Form
             if (oldDefault || _port.Value == 0) _port.Value = ProtocolInfo.DefaultPort(p);
             UpdateCats();
         };
-        _host_ = Row(g, "Хост:", new TextBox { PlaceholderText = "IP-адрес или имя хоста" });
-        _port = Row(g, "Порт:", Num(0, 65535));
-        _desc = Row(g, "Описание:", new TextBox { Multiline = true, Height = 60 });
-        Hint(g, "Протоколы: SSH, Telnet, RDP (встроенный клиент Windows), VNC, SFTP и FTP (двухпанельный файловый менеджер), Local (локальная консоль), Serial (COM-порт).");
+        _host_ = Row(g, L.T("Хост:"), new TextBox { PlaceholderText = L.T("IP-адрес или имя хоста") });
+        _port = Row(g, L.T("Порт:"), Num(0, 65535));
+        _desc = Row(g, L.T("Описание:"), new TextBox { Multiline = true, Height = 60 });
+        Hint(g, L.T("Протоколы: SSH, Telnet, RDP (встроенный клиент Windows), VNC, SFTP и FTP (двухпанельный файловый менеджер), Local (локальная консоль), Serial (COM-порт)."));
 
         // Auth
-        var a = Page("Аутентификация");
-        _user = Row(a, "Пользователь:", new TextBox());
-        _domain = Row(a, "Домен (RDP):", new TextBox());
-        _pass = Row(a, "Пароль:", new TextBox { UseSystemPasswordChar = true });
-        _savePass = Wide(a, new CheckBox { Text = "Сохранить пароль (шифруется Windows DPAPI для текущего пользователя)", AutoSize = true });
-        _useKey = Wide(a, new CheckBox { Text = "Аутентификация по ключу (SSH / SFTP)", AutoSize = true });
+        var a = Page(L.T("Аутентификация"));
+        _user = Row(a, L.T("Пользователь:"), new TextBox());
+        _domain = Row(a, L.T("Домен (RDP):"), new TextBox());
+        _pass = Row(a, L.T("Пароль:"), new TextBox { UseSystemPasswordChar = true });
+        _savePass = Wide(a, new CheckBox { Text = L.T("Сохранить пароль (шифруется Windows DPAPI для текущего пользователя)"), AutoSize = true });
+        _useKey = Wide(a, new CheckBox { Text = L.T("Аутентификация по ключу (SSH / SFTP)"), AutoSize = true });
         var kp = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
         kp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); kp.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _keyFile = new TextBox { Anchor = AnchorStyles.Left | AnchorStyles.Right, PlaceholderText = "%USERPROFILE%\\.ssh\\id_ed25519" };
         var browse = new Button { Text = "…", Width = 32, Height = 24 };
         browse.Click += (_, _) =>
         {
-            using var d = new OpenFileDialog { Title = "Закрытый ключ", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh"), Filter = "Все файлы|*.*" };
+            using var d = new OpenFileDialog { Title = L.T("Закрытый ключ"), InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh"), Filter = L.T("Все файлы|*.*") };
             if (d.ShowDialog(this) == DialogResult.OK) { _keyFile.Text = d.FileName; _useKey.Checked = true; }
         };
         kp.Controls.Add(_keyFile); kp.Controls.Add(browse);
-        Row(a, "Файл ключа:", kp);
-        _keyPass = Row(a, "Пароль ключа:", new TextBox { UseSystemPasswordChar = true });
-        _useAgent = Wide(a, new CheckBox { Text = "Ключи из SSH-агента (Bitwarden Desktop, OpenSSH, KeePassXC)", AutoSize = true });
-        _agentFilter = Row(a, "Ключ агента (комментарий):", new TextBox { PlaceholderText = "часть комментария ключа; пусто — ключи с именем хоста, иначе первые 5" });
-        _credSrc = Row(a, "Источник пароля:", Combo("RemoteHub (поля выше / запрос)", "Bitwarden", "Профиль авторизации"));
+        Row(a, L.T("Файл ключа:"), kp);
+        _keyPass = Row(a, L.T("Пароль ключа:"), new TextBox { UseSystemPasswordChar = true });
+        _useAgent = Wide(a, new CheckBox { Text = L.T("Ключи из SSH-агента (Bitwarden Desktop, OpenSSH, KeePassXC)"), AutoSize = true });
+        _agentFilter = Row(a, L.T("Ключ агента (комментарий):"), new TextBox { PlaceholderText = L.T("часть комментария ключа; пусто — ключи с именем хоста, иначе первые 5") });
+        _credSrc = Row(a, L.T("Источник пароля:"), Combo(L.T("RemoteHub (поля выше / запрос)"), "Bitwarden", L.T("Профиль авторизации")));
         _profile = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Anchor = AnchorStyles.Left | AnchorStyles.Right };
-        var profEdit = new Button { Text = "Профили…", AutoSize = true, Height = 24 };
+        var profEdit = new Button { Text = L.T("Профили…"), AutoSize = true, Height = 24 };
         profEdit.Click += (_, _) => { using var pd = new ProfilesDialog(); pd.ShowDialog(this); FillProfiles(); };
         var profRow = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
         profRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); profRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         profRow.Controls.Add(_profile); profRow.Controls.Add(profEdit);
-        Row(a, "Профиль:", profRow);
+        Row(a, L.T("Профиль:"), profRow);
         _credSrc.SelectedIndexChanged += (_, _) => FillProfiles();
         var bw = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Dock = DockStyle.Fill, Margin = Padding.Empty };
         bw.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100)); bw.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); bw.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _bwItem = new TextBox { ReadOnly = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, PlaceholderText = "авто: по адресу хоста" };
-        var pick = new Button { Text = "Выбрать…", AutoSize = true, Height = 24 };
-        var clear = new Button { Text = "Авто", AutoSize = true, Height = 24 };
+        _bwItem = new TextBox { ReadOnly = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, PlaceholderText = L.T("авто: по адресу хоста") };
+        var pick = new Button { Text = L.T("Выбрать…"), AutoSize = true, Height = 24 };
+        var clear = new Button { Text = L.T("Авто"), AutoSize = true, Height = 24 };
         pick.Click += (_, _) =>
         {
             var tmp = new SessionInfo { Host = _host_.Text.Trim(), Name = _name.Text.Trim(), Description = _desc.Text, Protocol = Enum.TryParse<Protocol>(_proto.Text, out var pp) ? pp : Protocol.SSH };
@@ -224,8 +224,8 @@ public class SessionDialog : Form
         };
         clear.Click += (_, _) => { _bwItemId = null; _bwItem.Text = ""; };
         bw.Controls.Add(_bwItem); bw.Controls.Add(pick); bw.Controls.Add(clear);
-        Row(a, "Запись Bitwarden:", bw);
-        var tagsLink = new LinkLabel { Text = "Как работают теги (ssh-хост, user-логин)…", AutoSize = true };
+        Row(a, L.T("Запись Bitwarden:"), bw);
+        var tagsLink = new LinkLabel { Text = L.T("Как работают теги (ssh-хост, user-логин)…"), AutoSize = true };
         tagsLink.LinkClicked += (_, _) =>
         {
             var tmp = new SessionInfo { Host = _host_.Text.Trim(), Name = _name.Text.Trim(), Description = _desc.Text, Username = _user.Text.Trim(),
@@ -233,84 +233,84 @@ public class SessionDialog : Form
             TagsHelpForm.Show(this, tmp);
         };
         Wide(a, tagsLink);
-        Hint(a, "Поддерживаются ключи OpenSSH (RSA, ECDSA, Ed25519) и PuTTY .ppk. Если пароль не сохранён — он будет запрошен при подключении. Для RDP пароль тоже спрашивается окном RemoteHub (окно Windows не используется).");
+        Hint(a, L.T("Поддерживаются ключи OpenSSH (RSA, ECDSA, Ed25519) и PuTTY .ppk. Если пароль не сохранён — он будет запрошен при подключении. Для RDP пароль тоже спрашивается окном RemoteHub (окно Windows не используется)."));
 
         // Terminal
-        var t = Page("Терминал");
-        _enc = Row(t, "Кодировка:", EditCombo("utf-8", "windows-1251", "koi8-r", "cp866", "iso-8859-1"));
-        _termType = Row(t, "Тип терминала:", EditCombo("xterm-256color", "xterm", "vt100", "linux"));
-        _font = Row(t, "Шрифт:", EditCombo("", "Consolas", "Cascadia Mono", "Cascadia Code", "Courier New", "Lucida Console", "JetBrains Mono", "Fira Code"));
-        _fontSize = Row(t, "Размер шрифта (0 = общий):", Num(0, 48));
-        _scheme = Row(t, "Цветовая схема:", Combo("", "Xshell", "Dark", "Light", "Solarized", "Monokai", "Green"));
-        _cursor = Row(t, "Курсор:", Combo("block", "underline", "bar"));
-        _scroll = Row(t, "Буфер прокрутки (строк):", Num(100, 1000000));
-        _keepAlive = Row(t, "Keepalive (сек, 0 = выкл):", Num(0, 3600));
-        _copySel = Wide(t, new CheckBox { Text = "Копировать при выделении", AutoSize = true });
-        _rcPaste = Wide(t, new CheckBox { Text = "Правый клик — вставка (как в PuTTY), иначе контекстное меню", AutoSize = true });
-        _sysmon = Wide(t, new CheckBox { Text = "Показывать нагрузку сервера в строке состояния (Linux)", AutoSize = true });
-        _startup = Row(t, "Команда после входа:", new TextBox { Multiline = true, Height = 50 });
+        var t = Page(L.T("Терминал"));
+        _enc = Row(t, L.T("Кодировка:"), EditCombo("utf-8", "windows-1251", "koi8-r", "cp866", "iso-8859-1"));
+        _termType = Row(t, L.T("Тип терминала:"), EditCombo("xterm-256color", "xterm", "vt100", "linux"));
+        _font = Row(t, L.T("Шрифт:"), EditCombo("", "Consolas", "Cascadia Mono", "Cascadia Code", "Courier New", "Lucida Console", "JetBrains Mono", "Fira Code"));
+        _fontSize = Row(t, L.T("Размер шрифта (0 = общий):"), Num(0, 48));
+        _scheme = Row(t, L.T("Цветовая схема:"), Combo("", "Xshell", "Dark", "Light", "Solarized", "Monokai", "Green"));
+        _cursor = Row(t, L.T("Курсор:"), Combo("block", "underline", "bar"));
+        _scroll = Row(t, L.T("Буфер прокрутки (строк):"), Num(100, 1000000));
+        _keepAlive = Row(t, L.T("Keepalive (сек, 0 = выкл):"), Num(0, 3600));
+        _copySel = Wide(t, new CheckBox { Text = L.T("Копировать при выделении"), AutoSize = true });
+        _rcPaste = Wide(t, new CheckBox { Text = L.T("Правый клик — вставка (как в PuTTY), иначе контекстное меню"), AutoSize = true });
+        _sysmon = Wide(t, new CheckBox { Text = L.T("Показывать нагрузку сервера в строке состояния (Linux)"), AutoSize = true });
+        _startup = Row(t, L.T("Команда после входа:"), new TextBox { Multiline = true, Height = 50 });
 
         // Local shell
-        var l = Page("Локальная оболочка");
-        _shell = Row(l, "Команда:", EditCombo("powershell.exe", "pwsh.exe", "cmd.exe", "wsl.exe", "ssh.exe user@host", @"C:\Program Files\Git\bin\bash.exe --login -i"));
-        _startDir = Row(l, "Рабочая папка:", new TextBox());
+        var l = Page(L.T("Локальная оболочка"));
+        _shell = Row(l, L.T("Команда:"), EditCombo("powershell.exe", "pwsh.exe", "cmd.exe", "wsl.exe", "ssh.exe user@host", @"C:\Program Files\Git\bin\bash.exe --login -i"));
+        _startDir = Row(l, L.T("Рабочая папка:"), new TextBox());
 
         // Tunnels
-        var f = Page("Туннели SSH");
+        var f = Page(L.T("Туннели SSH"));
         _forwards = Wide(f, new TextBox { Multiline = true, Height = 140, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 9.5f), Width = 470 });
-        Hint(f, "По одному правилу в строке:\n  L 8080 localhost:80        — локальный проброс\n  L 0.0.0.0:3390 10.0.0.5:3389\n  R 9000 localhost:22         — удалённый проброс\n  D 1080                     — SOCKS-прокси");
+        Hint(f, L.T("По одному правилу в строке:\n  L 8080 localhost:80        — локальный проброс\n  L 0.0.0.0:3390 10.0.0.5:3389\n  R 9000 localhost:22         — удалённый проброс\n  D 1080                     — SOCKS-прокси"));
 
         // RDP
         var r = Page("RDP");
-        Wide(r, new SectionLabel("Отображение"));
-        _rdpWin = Row(r, "Размер окна:", Combo("Рабочая область (размер вкладки)", "Весь экран монитора", "Фиксированный"));
+        Wide(r, new SectionLabel(L.T("Отображение")));
+        _rdpWin = Row(r, L.T("Размер окна:"), Combo(L.T("Рабочая область (размер вкладки)"), L.T("Весь экран монитора"), L.T("Фиксированный")));
         var wh = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         _rdpW = new NumericUpDown { Minimum = 640, Maximum = 8192, Width = 80, Value = 1920 };
         _rdpH = new NumericUpDown { Minimum = 480, Maximum = 8192, Width = 80, Value = 1080 };
         wh.Controls.Add(_rdpW); wh.Controls.Add(new Label { Text = "×", AutoSize = true, Margin = new Padding(6, 6, 6, 0) }); wh.Controls.Add(_rdpH);
-        Row(r, "Ширина × высота:", wh);
+        Row(r, L.T("Ширина × высота:"), wh);
         _rdpWin.SelectedIndexChanged += (_, _) => _rdpW.Enabled = _rdpH.Enabled = _rdpWin.SelectedIndex == 2;
-        _rdpResize = Row(r, "При изменении размера:", Combo("Менять разрешение на лету", "Умное переподключение", "Масштабировать изображение", "Не менять (полосы прокрутки)"));
-        _rdpScale = Row(r, "Масштаб экрана:", Combo("Авто (как на этом ПК)", "100%", "125%", "150%", "175%", "200%", "250%", "300%"));
-        _rdpDepth = Row(r, "Качество:", Combo("High Color (15 бит)", "High Color (16 бит)", "True Color (24 бит)", "Наивысшее (32 бит)"));
-        Hint(r, "«На лету» — как mstsc: разрешение подстраивается под вкладку без переподключения (Windows 8.1 / Server 2012 R2 и новее). " +
-                "«Умное переподключение» — после изменения размера сеанс быстро переподключается с новым разрешением. " +
-                "Масштаб — размер текста и значков на удалённом рабочем столе.");
+        _rdpResize = Row(r, L.T("При изменении размера:"), Combo(L.T("Менять разрешение на лету"), L.T("Умное переподключение"), L.T("Масштабировать изображение"), L.T("Не менять (полосы прокрутки)")));
+        _rdpScale = Row(r, L.T("Масштаб экрана:"), Combo(L.T("Авто (как на этом ПК)"), "100%", "125%", "150%", "175%", "200%", "250%", "300%"));
+        _rdpDepth = Row(r, L.T("Качество:"), Combo(L.T("High Color (15 бит)"), L.T("High Color (16 бит)"), L.T("True Color (24 бит)"), L.T("Наивысшее (32 бит)")));
+        Hint(r, L.T("«На лету» — как mstsc: разрешение подстраивается под вкладку без переподключения (Windows 8.1 / Server 2012 R2 и новее). ") +
+                L.T("«Умное переподключение» — после изменения размера сеанс быстро переподключается с новым разрешением. ") +
+                L.T("Масштаб — размер текста и значков на удалённом рабочем столе."));
 
-        Wide(r, new SectionLabel("Устройства"));
-        _rdpKbd = Row(r, "Сочетания клавиш Windows:", Combo("На этом компьютере", "На удалённом компьютере", "Только в полноэкранном режиме"));
-        _rdpClip = Wide(r, new CheckBox { Text = "Общий буфер обмена", AutoSize = true });
-        _rdpDrives = Wide(r, new CheckBox { Text = "Поделиться дисками этого компьютера с удалённым", AutoSize = true });
-        _rdpPrinters = Wide(r, new CheckBox { Text = "Подключать принтеры", AutoSize = true });
+        Wide(r, new SectionLabel(L.T("Устройства")));
+        _rdpKbd = Row(r, L.T("Сочетания клавиш Windows:"), Combo(L.T("На этом компьютере"), L.T("На удалённом компьютере"), L.T("Только в полноэкранном режиме")));
+        _rdpClip = Wide(r, new CheckBox { Text = L.T("Общий буфер обмена"), AutoSize = true });
+        _rdpDrives = Wide(r, new CheckBox { Text = L.T("Поделиться дисками этого компьютера с удалённым"), AutoSize = true });
+        _rdpPrinters = Wide(r, new CheckBox { Text = L.T("Подключать принтеры"), AutoSize = true });
 
-        Wide(r, new SectionLabel("Звук"));
-        _rdpSound = Row(r, "Воспроизведение:", Combo("На этом компьютере", "На удалённом компьютере", "Не воспроизводить"));
-        _rdpMic = Wide(r, new CheckBox { Text = "Запись с этого компьютера (микрофон)", AutoSize = true });
+        Wide(r, new SectionLabel(L.T("Звук")));
+        _rdpSound = Row(r, L.T("Воспроизведение:"), Combo(L.T("На этом компьютере"), L.T("На удалённом компьютере"), L.T("Не воспроизводить")));
+        _rdpMic = Wide(r, new CheckBox { Text = L.T("Запись с этого компьютера (микрофон)"), AutoSize = true });
 
-        Wide(r, new SectionLabel("Безопасность"));
-        _rdpNla = Wide(r, new CheckBox { Text = "Проверка подлинности на уровне сети (NLA / CredSSP)", AutoSize = true });
-        _rdpAdmin = Wide(r, new CheckBox { Text = "Административный сеанс (/admin)", AutoSize = true });
+        Wide(r, new SectionLabel(L.T("Безопасность")));
+        _rdpNla = Wide(r, new CheckBox { Text = L.T("Проверка подлинности на уровне сети (NLA / CredSSP)"), AutoSize = true });
+        _rdpAdmin = Wide(r, new CheckBox { Text = L.T("Административный сеанс (/admin)"), AutoSize = true });
 
         // VNC
         var v = Page("VNC");
-        _vncScale = Wide(v, new CheckBox { Text = "Масштабировать под размер окна", AutoSize = true });
-        _vncView = Wide(v, new CheckBox { Text = "Только просмотр", AutoSize = true });
-        _vncShared = Wide(v, new CheckBox { Text = "Общий сеанс (не отключать других)", AutoSize = true });
-        Hint(v, "Пароль VNC задаётся на странице «Аутентификация». Кодировки: ZRLE, Hextile, CopyRect, Raw.");
+        _vncScale = Wide(v, new CheckBox { Text = L.T("Масштабировать под размер окна"), AutoSize = true });
+        _vncView = Wide(v, new CheckBox { Text = L.T("Только просмотр"), AutoSize = true });
+        _vncShared = Wide(v, new CheckBox { Text = L.T("Общий сеанс (не отключать других)"), AutoSize = true });
+        Hint(v, L.T("Пароль VNC задаётся на странице «Аутентификация». Кодировки: ZRLE, Hextile, CopyRect, Raw."));
 
         // FTP / SFTP
-        var p = Page("Файлы (SFTP/FTP)");
-        _ftpEnc = Row(p, "Шифрование FTP:", Combo("none", "explicit", "implicit"));
-        _ftpPassive = Wide(p, new CheckBox { Text = "Пассивный режим FTP", AutoSize = true });
-        _remotePath = Row(p, "Начальная папка:", new TextBox { PlaceholderText = "домашняя по умолчанию" });
+        var p = Page(L.T("Файлы (SFTP/FTP)"));
+        _ftpEnc = Row(p, L.T("Шифрование FTP:"), Combo("none", "explicit", "implicit"));
+        _ftpPassive = Wide(p, new CheckBox { Text = L.T("Пассивный режим FTP"), AutoSize = true });
+        _remotePath = Row(p, L.T("Начальная папка:"), new TextBox { PlaceholderText = L.T("домашняя по умолчанию") });
 
         // Serial
-        var sp = Page("Последовательный порт");
-        _com = Row(sp, "Порт:", EditCombo(SafePorts()));
-        _baud = Row(sp, "Скорость:", Num(50, 4000000));
-        _dataBits = Row(sp, "Биты данных:", Num(5, 8));
-        _parity = Row(sp, "Чётность:", Combo(Enum.GetNames<Parity>()));
-        _stop = Row(sp, "Стоп-биты:", Combo("One", "OnePointFive", "Two"));
+        var sp = Page(L.T("Последовательный порт"));
+        _com = Row(sp, L.T("Порт:"), EditCombo(SafePorts()));
+        _baud = Row(sp, L.T("Скорость:"), Num(50, 4000000));
+        _dataBits = Row(sp, L.T("Биты данных:"), Num(5, 8));
+        _parity = Row(sp, L.T("Чётность:"), Combo(Enum.GetNames<Parity>()));
+        _stop = Row(sp, L.T("Стоп-биты:"), Combo("One", "OnePointFive", "Two"));
     }
 
     static string[] SafePorts() { try { return SerialPort.GetPortNames(); } catch { return Array.Empty<string>(); } }
@@ -319,15 +319,15 @@ public class SessionDialog : Form
     {
         var p = Enum.TryParse<Protocol>(_proto.Text, out var x) ? x : Protocol.SSH;
         var sel = _cats.SelectedItem as string;
-        var list = new List<string> { "Соединение" };
-        if (p is not (Protocol.Local or Protocol.Serial or Protocol.Telnet)) list.Add("Аутентификация");
-        if (ProtocolInfo.IsTerminal(p)) list.Add("Терминал");
-        if (p == Protocol.Local) list.Add("Локальная оболочка");
-        if (p == Protocol.SSH) list.Add("Туннели SSH");
+        var list = new List<string> { L.T("Соединение") };
+        if (p is not (Protocol.Local or Protocol.Serial or Protocol.Telnet)) list.Add(L.T("Аутентификация"));
+        if (ProtocolInfo.IsTerminal(p)) list.Add(L.T("Терминал"));
+        if (p == Protocol.Local) list.Add(L.T("Локальная оболочка"));
+        if (p == Protocol.SSH) list.Add(L.T("Туннели SSH"));
         if (p == Protocol.RDP) list.Add("RDP");
         if (p == Protocol.VNC) list.Add("VNC");
-        if (p is Protocol.SFTP or Protocol.FTP) list.Add("Файлы (SFTP/FTP)");
-        if (p == Protocol.Serial) list.Add("Последовательный порт");
+        if (p is Protocol.SFTP or Protocol.FTP) list.Add(L.T("Файлы (SFTP/FTP)"));
+        if (p == Protocol.Serial) list.Add(L.T("Последовательный порт"));
         _cats.Items.Clear();
         _cats.Items.AddRange(list.ToArray());
         _cats.SelectedItem = list.Contains(sel) ? sel : list[0];
@@ -409,7 +409,7 @@ public class SessionDialog : Form
         if (ProtocolInfo.NeedsHost(p) && string.IsNullOrWhiteSpace(_host_.Text))
         {
             _cats.SelectedIndex = 0; _host_.Focus();
-            MessageBox.Show(this, "Укажите хост.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.T("Укажите хост."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
         var s = _s;

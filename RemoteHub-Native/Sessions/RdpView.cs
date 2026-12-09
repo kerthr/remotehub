@@ -180,8 +180,8 @@ public static class RdpTrust
         {
             fp = "NO-TLS";
             if (knownFp == fp || acceptedOnce == fp) return true;
-            msg = $"RDP {s.Host}:{port}: сервер не поддерживает TLS (старый режим «RDP Security»).\n\n" +
-                  "Проверить, что это действительно нужный сервер, невозможно, а соединение защищено слабо.\n\nВсё равно подключаться к этому серверу?";
+            msg = L.F("RDP {0}:{1}: сервер не поддерживает TLS (старый режим «RDP Security»).\n\n", s.Host, port) +
+                  L.T("Проверить, что это действительно нужный сервер, невозможно, а соединение защищено слабо.\n\nВсё равно подключаться к этому серверу?");
         }
         else
         {
@@ -191,21 +191,21 @@ public static class RdpTrust
             fp = Fingerprint(r.Cert);
             if (knownFp == fp || acceptedOnce == fp) { verified = true; return true; }
             var why = r.Errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch) && !r.Errors.HasFlag(SslPolicyErrors.RemoteCertificateChainErrors)
-                ? "имя в сертификате не совпадает с адресом"
-                : "сертификат выдан сервером самому себе (обычно для серверов вне домена)";
-            var about = $"Кому выдан: {r.Cert.GetNameInfo(X509NameType.SimpleName, false)}\nДействует до: {r.Cert.NotAfter:dd.MM.yyyy}\nОтпечаток: {fp}";
+                ? L.T("имя в сертификате не совпадает с адресом")
+                : L.T("сертификат выдан сервером самому себе (обычно для серверов вне домена)");
+            var about = L.F("Кому выдан: {0}\nДействует до: {1:dd.MM.yyyy}\nОтпечаток: {2}", r.Cert.GetNameInfo(X509NameType.SimpleName, false), r.Cert.NotAfter, fp);
             if (knownFp == null)
-                msg = $"Подключение к RDP {s.Host}:{port} впервые: {why}.\n\n{about}\n\nДоверять этому серверу и запомнить сертификат?";
+                msg = L.F("Подключение к RDP {0}:{1} впервые: {2}.\n\n{3}\n\nДоверять этому серверу и запомнить сертификат?", s.Host, port, why, about);
             else
             {
                 // Windows renews its self-signed RDP certificate itself (about every 6 months)
                 bool renewed = knownExpiry != default && knownExpiry < DateTime.Now.AddDays(1);
                 if (!renewed) icon = MessageBoxIcon.Warning;
                 msg = renewed
-                    ? $"Сертификат RDP-сервера {s.Host}:{port} сменился. Срок старого истёк {knownExpiry:dd.MM.yyyy} — скорее всего, Windows выпустил новый.\n\n{about}\n\nПринять новый сертификат?"
-                    : $"ВНИМАНИЕ! Сертификат RDP-сервера {s.Host}:{port} изменился, хотя старый ещё действует" +
-                      (knownExpiry != default ? $" (до {knownExpiry:dd.MM.yyyy})" : "") + $".\n\nБыл:   {knownFp}\nСтал:  {fp}\n{about}\n\n" +
-                      "Возможен перехват соединения и пароля. Если сервер переустанавливали или меняли сертификат — это нормально.\nВсё равно подключиться и заменить сертификат?";
+                    ? L.F("Сертификат RDP-сервера {0}:{1} сменился. Срок старого истёк {2:dd.MM.yyyy} — скорее всего, Windows выпустил новый.\n\n{3}\n\nПринять новый сертификат?", s.Host, port, knownExpiry, about)
+                    : L.F("ВНИМАНИЕ! Сертификат RDP-сервера {0}:{1} изменился, хотя старый ещё действует", s.Host, port) +
+                      (knownExpiry != default ? L.F(" (до {0:dd.MM.yyyy})", knownExpiry) : "") + L.F(".\n\nБыл:   {0}\nСтал:  {1}\n{2}\n\n", knownFp, fp, about) +
+                      L.T("Возможен перехват соединения и пароля. Если сервер переустанавливали или меняли сертификат — это нормально.\nВсё равно подключиться и заменить сертификат?");
             }
         }
 
@@ -267,7 +267,7 @@ public class RdpView : SessionView
         BackColor = Color.FromArgb(30, 30, 30);
         _overlay = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(30, 30, 30) };
         _msg = new Label { AutoSize = false, ForeColor = Color.Gainsboro, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 11f), Dock = DockStyle.Top, Height = 120 };
-        _btn = new Button { Text = "Подключить", Size = new Size(140, 32), FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Color.FromArgb(43, 87, 154) };
+        _btn = new Button { Text = L.T("Подключить"), Size = new Size(140, 32), FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Color.FromArgb(43, 87, 154) };
         _btn.FlatAppearance.BorderSize = 0;
         _btn.Click += (_, _) => Connect();
         _overlay.Controls.Add(_btn); _overlay.Controls.Add(_msg);
@@ -280,14 +280,14 @@ public class RdpView : SessionView
         _pollTimer.Tick += (_, _) => Poll();
 
         Status.Host = info.Host;
-        ShowOverlay("Не подключено");
+        ShowOverlay(L.T("Не подключено"));
     }
 
     void ShowOverlay(string text, bool button = true)
     {
         _msg.Text = text;
         _btn.Visible = button;
-        _btn.Text = State == ConnState.Idle ? "Подключить" : "Переподключить";
+        _btn.Text = State == ConnState.Idle ? L.T("Подключить") : L.T("Переподключить");
         _overlay.Visible = true;
         _overlay.BringToFront();
     }
@@ -303,14 +303,14 @@ public class RdpView : SessionView
     {
         if (State is ConnState.Connecting or ConnState.Connected || _checking) return;
         var s = Info;
-        if (string.IsNullOrEmpty(s.Host)) { ShowOverlay("Не указан хост"); return; }
+        if (string.IsNullOrEmpty(s.Host)) { ShowOverlay(L.T("Не указан хост")); return; }
 
         // Who is the server? Checked before any password leaves this PC (like the SSH host key).
         _checking = true;
         RdpProbe.CertResult cert;
         try
         {
-            ShowOverlay($"Проверка сертификата {s.Host}…", false);
+            ShowOverlay(L.F("Проверка сертификата {0}…", s.Host), false);
             int port = s.Port > 0 ? s.Port : 3389;
             cert = await Task.Run(() => RdpProbe.Certificate(s.Host, port));
         }
@@ -319,11 +319,11 @@ public class RdpView : SessionView
         if (!RdpTrust.Verify(s, cert, ref _acceptedOnce, out _expectedKey, out _verified))
         {
             SetState(State == ConnState.Idle ? ConnState.Idle : ConnState.Disconnected);
-            ShowOverlay("Подключение отменено: сертификат сервера не принят");
+            ShowOverlay(L.T("Подключение отменено: сертификат сервера не принят"));
             return;
         }
 
-        if (_authError == null && !Vault.Prepare(s)) { ShowOverlay("Подключение отменено"); return; }
+        if (_authError == null && !Vault.Prepare(s)) { ShowOverlay(L.T("Подключение отменено")); return; }
         // Ask in our own window (like Xshell) instead of the Windows security prompt
         if (_authError != null || string.IsNullOrEmpty(s.Username) || string.IsNullOrEmpty(s.EffectivePassword()))
         {
@@ -331,7 +331,7 @@ public class RdpView : SessionView
             if (!AuthDialog.AskAndApply(s, AuthFields.User | AuthFields.Domain | AuthFields.Password, authErr))
             {
                 SetState(State == ConnState.Idle ? ConnState.Idle : ConnState.Disconnected);
-                ShowOverlay("Подключение отменено");
+                ShowOverlay(L.T("Подключение отменено"));
                 return;
             }
         }
@@ -354,7 +354,7 @@ public class RdpView : SessionView
             }
             catch (Exception ex) { err = ex.Message; DestroyAx(); }
         }
-        if (_ax == null) { ShowOverlay("Не удалось создать RDP-клиент (mstscax.dll): " + err); return; }
+        if (_ax == null) { ShowOverlay(L.T("Не удалось создать RDP-клиент (mstscax.dll): ") + err); return; }
 
         try
         {
@@ -417,7 +417,7 @@ public class RdpView : SessionView
             Try(() => rdp.SecuredSettings2.AudioRedirectionMode = s.RdpSound);
             Try(() => rdp.SecuredSettings2.KeyboardHookMode = s.RdpKeyboardHook);
             Try(() => rdp.AdvancedSettings8.AudioCaptureRedirectionMode = s.RdpMicrophone);
-            Try(() => rdp.ConnectingText = "Подключение к " + s.Host + "…");
+            Try(() => rdp.ConnectingText = L.T("Подключение к ") + s.Host + "…");
             if (s.RdpResolution == "fullscreen") Try(() => rdp.FullScreen = true);
 
             Status.Ip = TerminalView.ResolveIp(s.Host);
@@ -433,7 +433,7 @@ public class RdpView : SessionView
         catch (Exception ex)
         {
             SetState(ConnState.Disconnected);
-            ShowOverlay("Ошибка RDP: " + ex.Message);
+            ShowOverlay(L.T("Ошибка RDP: ") + ex.Message);
         }
     }
 
@@ -449,23 +449,23 @@ public class RdpView : SessionView
         var expected = _expectedKey;
         if (expected == null || string.IsNullOrEmpty(publicKey)) return true;
         var got = RdpTrust.DecodeTsKey(publicKey);
-        if (got == null) { Log($"{Info.Host}: ключ сервера в неизвестном формате ({publicKey.Length} симв.), не сверялся"); return true; }
+        if (got == null) { Log(L.F("{0}: ключ сервера в неизвестном формате ({1} симв.), не сверялся", Info.Host, publicKey.Length)); return true; }
         if (RdpTrust.SameKey(got, expected)) return true;
-        Log($"{Info.Host}: ключ сервера при входе не совпал с проверенным сертификатом");
+        Log(L.F("{0}: ключ сервера при входе не совпал с проверенным сертификатом", Info.Host));
         // a farm (RD Connection Broker) can legitimately redirect to another server — the user decides, "no" by default
-        if (Dialogs.Confirm("Проверка сервера RDP",
-                $"При входе на {Info.Host} ответил сервер с другим ключом, чем у проверенного сертификата.\n\n" +
-                "Так бывает, если ферма RDS перенаправила вас на другой сервер. Иначе это может быть перехват соединения и пароля.\n\n" +
-                "Продолжить вход?", "Продолжить", "Прервать", defaultNo: true))
+        if (Dialogs.Confirm(L.T("Проверка сервера RDP"),
+                L.F("При входе на {0} ответил сервер с другим ключом, чем у проверенного сертификата.\n\n", Info.Host) +
+                L.T("Так бывает, если ферма RDS перенаправила вас на другой сервер. Иначе это может быть перехват соединения и пароля.\n\n") +
+                L.T("Продолжить вход?"), L.T("Продолжить"), L.T("Прервать"), defaultNo: true))
         {
-            Log($"{Info.Host}: вход продолжен по решению пользователя");
+            Log(L.F("{0}: вход продолжен по решению пользователя", Info.Host));
             return true;
         }
         _pollTimer.Stop();
         BeginInvoke(() =>
         {
             SetState(ConnState.Disconnected);
-            ShowOverlay("ВНИМАНИЕ! При входе ответил не тот сервер, чей сертификат был проверен.\nВход прерван, пароль не отправлен. Возможен перехват соединения.");
+            ShowOverlay(L.T("ВНИМАНИЕ! При входе ответил не тот сервер, чей сертификат был проверен.\nВход прерван, пароль не отправлен. Возможен перехват соединения."));
         });
         return false;
     }
@@ -554,7 +554,7 @@ public class RdpView : SessionView
 
     internal void RaiseLeftFullScreen() => UI(() => { });
 
-    internal void RaiseFatal(int code) => UI(() => { SetState(ConnState.Disconnected); ShowOverlay($"Критическая ошибка RDP-клиента: {code}"); });
+    internal void RaiseFatal(int code) => UI(() => { SetState(ConnState.Disconnected); ShowOverlay(L.F("Критическая ошибка RDP-клиента: {0}", code)); });
 
     // Disconnect reasons that mean "credentials rejected" (NLA/CredSSP logon failures)
     static readonly HashSet<int> AuthFailures = new() { 2055, 2567, 2823, 3335, 3591, 3847, 4615, 7943, 9479 };
@@ -563,18 +563,18 @@ public class RdpView : SessionView
 
     internal void RaiseDisconnected(int reason) => UI(() =>
     {
-        Log($"{Info.Host}: отключено, код {reason}, последний размер {_lastSize.Width}x{_lastSize.Height}");
+        Log(L.F("{0}: отключено, код {1}, последний размер {2}x{3}", Info.Host, reason, _lastSize.Width, _lastSize.Height));
         if (AuthFailures.Contains(reason) || (_logonError != 0 && !_loggedIn && reason != 1))
         {
             string why = reason switch
             {
-                2055 => "Неверное имя пользователя или пароль.",
-                2567 => "Такой учётной записи не существует.",
-                2823 => "Срок действия пароля истёк.",
-                3335 => "Учётная запись заблокирована.",
-                3591 => "Срок действия учётной записи истёк.",
-                3847 => "Пароль необходимо сменить при следующем входе.",
-                _ => $"Сервер отклонил вход (код {reason})."
+                2055 => L.T("Неверное имя пользователя или пароль."),
+                2567 => L.T("Такой учётной записи не существует."),
+                2823 => L.T("Срок действия пароля истёк."),
+                3335 => L.T("Учётная запись заблокирована."),
+                3591 => L.T("Срок действия учётной записи истёк."),
+                3847 => L.T("Пароль необходимо сменить при следующем входе."),
+                _ => L.F("Сервер отклонил вход (код {0}).", reason)
             };
             _logonError = 0;
             _pollTimer.Stop();
@@ -586,7 +586,7 @@ public class RdpView : SessionView
             return;
         }
         _pollTimer.Stop();
-        string text = $"Отключено (код {reason})";
+        string text = L.F("Отключено (код {0})", reason);
         try
         {
             string d = _ax?.Ocx.GetErrorDescription((uint)reason, (uint)_ax.Ocx.ExtendedDisconnectReason);
@@ -635,7 +635,7 @@ public class RdpView : SessionView
             }
             catch (Exception ex)
             {
-                Log($"UpdateSessionDisplaySettings {w}x{h} {desk}%/{dev} попытка {_resizeRetries + 1}: {ex.GetBaseException().Message}");
+                Log(L.F("UpdateSessionDisplaySettings {0}x{1} {2}%/{3} попытка {4}: {5}", w, h, desk, dev, _resizeRetries + 1, ex.GetBaseException().Message));
                 if (_resizeRetries++ < 5) { _resizeTimer.Interval = 1000; _resizeTimer.Start(); return; }
                 _resizeRetries = 0;
                 try { _ax.Ocx.AdvancedSettings2.SmartSizing = true; } catch { }
@@ -676,7 +676,7 @@ public class RdpView : SessionView
     {
         _pollTimer.Stop();
         try { if (_ax != null && (int)_ax.Ocx.Connected != 0) _ax.Ocx.Disconnect(); } catch { }
-        if (State != ConnState.Idle) { SetState(ConnState.Disconnected); ShowOverlay("Отключено"); }
+        if (State != ConnState.Idle) { SetState(ConnState.Disconnected); ShowOverlay(L.T("Отключено")); }
     }
 
     void DestroyAx()

@@ -7,9 +7,19 @@
 > [!CAUTION]
 > **Created and developed with the help of AI.** The development team is fact-checking the code to fix vulnerabilities and bugs, as well as refactoring and optimizing it, which takes time. Thank you for your patience!
 
-A connection manager for Windows in the spirit of Xshell / MobaXterm: SSH, Telnet, RDP, VNC, SFTP, FTP/FTPS, serial port and local consoles in tabs of a single window. The interface is in Russian.
+A connection manager for Windows in the spirit of Xshell / MobaXterm: SSH, Telnet, RDP, VNC, SFTP, FTP/FTPS, serial port and local consoles in tabs of a single window. The interface is in English or Russian.
 
 **[Download the latest version (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [Changelog (Russian)](CHANGELOG.md)
+
+### Screenshots
+
+Light theme, English interface: a tree of sessions and three panes (one big on the right, two on the left).
+
+![RemoteHub, light theme](docs/screenshots/main-light-en.png)
+
+Dark theme, Russian interface: panes arranged by dragging tabs.
+
+![RemoteHub, dark theme](docs/screenshots/main-dark-ru.png)
 
 ### Features
 
@@ -29,9 +39,11 @@ Also:
 - Typing into all terminals at once, a command sending bar, session logging, search in the terminal.
 - DirectWrite rendering: ligatures, colour emoji, OSC 8 links. GDI is kept as a fallback.
 - Status bar: server CPU, RAM, disk and uptime (Linux over SSH, Windows over WinRM/DCOM).
-- Bitwarden / Vaultwarden: logins and passwords via Bitwarden CLI, SSH keys via the SSH agent.
+- Bitwarden / Vaultwarden: logins and passwords via Bitwarden CLI, SSH keys via the SSH agent — see [below](#bitwarden--vaultwarden).
 - Import from Xshell (*.xsh, credential profiles), PuTTY and .rdp; JSON export and import.
 - Light and dark theme, 6 terminal colour schemes, full screen mode.
+- English and Russian interface (View → Language).
+- Automatic updates from GitHub releases: the installer is checked against the published SHA-256 before it runs.
 
 ### Installation
 
@@ -47,6 +59,41 @@ Download `RemoteHub-<version>-x64.msi` from [Releases](https://github.com/kerthr
 
 - Passwords are stored encrypted with Windows DPAPI. A master password can be turned on in addition.
 - SSH host keys and RDP server certificates are remembered on the first connection. If a key or certificate changes, the program warns you before the password is sent.
+
+### Bitwarden / Vaultwarden
+
+RemoteHub can take logins, passwords and SSH keys from Bitwarden (bitwarden.com or your own Vaultwarden server) instead of storing them on the PC.
+
+**How it works**
+
+- **Passwords and logins** are read through the official [Bitwarden CLI](https://bitwarden.com/help/cli/) (`bw`). RemoteHub runs `bw` itself; the master password is entered in a RemoteHub window and passed to `bw` through an environment variable, never on the command line.
+- The vault session key is kept **only in memory** and is dropped after N minutes of inactivity (Settings → “Lock Bitwarden after”, 15 by default) and when the program closes.
+- **SSH keys** are used through the SSH agent (Bitwarden Desktop, OpenSSH Authentication Agent, KeePassXC). The private key never leaves the vault: the agent only signs the login request, and Bitwarden Desktop can ask you to confirm each use.
+- **Which item to use** is decided by the session settings: a specific item chosen with “Choose…”, or automatic selection by the server address and **tags** in the item (see below).
+- **Authentication profiles** (Tools → Authentication profiles) are shared logins for many sessions. They can be stored only on the PC, on the PC and in Bitwarden, or only in Bitwarden (a `RemoteHub` folder in the vault), and synced by hand or automatically.
+
+**Getting started**
+
+1. Install the Bitwarden CLI: `winget install Bitwarden.CLI` (or set the path to `bw.exe` in Tools → Settings).
+2. Own server: Tools → Settings → “Bitwarden server”, for example `https://vault.example.com`. Leave it empty for bitwarden.com.
+3. Log in: Tools → Bitwarden → “Log in to Bitwarden…”. You can use e-mail + master password (with a 2FA code: authenticator app or e-mail) or a personal API key (web vault → Settings → Security → Keys).
+4. In a session's properties → Authentication, set “Password source” to **Bitwarden** and either click “Choose…” to pick an item or leave “Auto”.
+5. For SSH keys: turn on the SSH agent in Bitwarden Desktop (Settings → SSH agent) and tick “Keys from the SSH agent” in the session. An optional filter by key comment picks the right key.
+
+![Session properties: password from Bitwarden, keys from the SSH agent](docs/screenshots/session-bitwarden-dark-ru.png)
+
+**Tags** link an item to servers automatically. Write them in the item notes, name or a custom field, separated by spaces or new lines:
+
+| Tag | Meaning |
+|---|---|
+| `ssh-10.0.0.5` | any user of this host over SSH (`rdp-…`, `vnc-…`, `ftp-…`, `telnet-…` likewise) |
+| `ssh-root@10.0.0.5` | exactly this user on this host |
+| `rdp-CORP\admin@srv-01` | exact, with a domain |
+| `user-root` | user root on any host |
+
+An item with a matching tag is picked automatically and is shown first (★) in the item picker. Full rules: Help → Bitwarden tags.
+
+Useful extras: Tools → Bitwarden → “Find an item…”, paste or copy a password into the terminal (Ctrl+Shift+I / U / Y; the clipboard is cleared after 30 s and kept out of clipboard history), “Save to Bitwarden” in the login window.
 
 ### Building from source
 
@@ -92,6 +139,16 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 
 **[Скачать последнюю версию (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [История версий](CHANGELOG.md)
 
+### Скриншоты
+
+Светлая тема, английский интерфейс: дерево сессий и три панели (большая справа, две слева).
+
+![RemoteHub, светлая тема](docs/screenshots/main-light-en.png)
+
+Тёмная тема, русский интерфейс: панели расставлены перетаскиванием вкладок.
+
+![RemoteHub, тёмная тема](docs/screenshots/main-dark-ru.png)
+
 ### Возможности
 
 | Протокол | Что умеет |
@@ -113,6 +170,8 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 - Bitwarden / Vaultwarden: логины и пароли через Bitwarden CLI, SSH-ключи через SSH-агент.
 - Импорт из Xshell (*.xsh, профили учётных данных), PuTTY и .rdp; экспорт и импорт JSON.
 - Светлая и тёмная тема, 6 цветовых схем терминала, полноэкранный режим.
+- Русский и английский интерфейс (Вид → Язык).
+- Автообновление из релизов GitHub: установщик сверяется с опубликованной суммой SHA-256 перед запуском.
 
 ### Установка
 
@@ -128,6 +187,41 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 
 - Пароли хранятся зашифрованными через Windows DPAPI. Можно дополнительно включить мастер-пароль.
 - Ключи SSH-серверов и сертификаты RDP-серверов запоминаются при первом подключении. Если ключ или сертификат сменился, программа предупреждает до отправки пароля.
+
+### Bitwarden / Vaultwarden
+
+RemoteHub может брать логины, пароли и SSH-ключи из Bitwarden (bitwarden.com или ваш сервер Vaultwarden), а не хранить их на ПК.
+
+**Как это работает**
+
+- **Пароли и логины** читаются через официальный [Bitwarden CLI](https://bitwarden.com/help/cli/) (`bw`). RemoteHub сам запускает `bw`. Мастер-пароль вводится в окне RemoteHub и передаётся в `bw` через переменную окружения, а не в командной строке.
+- Ключ сессии хранилища живёт **только в памяти** и сбрасывается через N минут простоя (Параметры → «Блокировать Bitwarden через», по умолчанию 15) и при закрытии программы.
+- **SSH-ключи** работают через SSH-агент (Bitwarden Desktop, OpenSSH Authentication Agent, KeePassXC). Закрытый ключ не покидает хранилище: агент только подписывает запрос на вход, а Bitwarden Desktop может спрашивать подтверждение при каждом использовании.
+- **Какую запись взять**, задаётся в свойствах сессии: конкретная запись (кнопка «Выбрать…») или автоматический выбор по адресу сервера и **тегам** в записи (см. ниже).
+- **Профили авторизации** (Инструменты → Профили авторизации) — общие логины для многих сессий. Их можно хранить только на ПК, на ПК и в Bitwarden или только в Bitwarden (папка `RemoteHub` в хранилище) и синхронизировать вручную или автоматически.
+
+**Как начать**
+
+1. Установите Bitwarden CLI: `winget install Bitwarden.CLI` (или укажите путь к `bw.exe` в Инструменты → Параметры).
+2. Свой сервер: Инструменты → Параметры → «Сервер Bitwarden», например `https://vault.example.ru`. Для bitwarden.com оставьте пустым.
+3. Войдите: Инструменты → Bitwarden → «Войти в Bitwarden…». Можно по e-mail и мастер-паролю (с кодом 2FA из приложения или с почты) или по личному API-ключу (веб-хранилище → Настройки → Безопасность → Ключи).
+4. В свойствах сессии → Аутентификация выберите «Источник пароля»: **Bitwarden**, затем нажмите «Выбрать…» или оставьте «Авто».
+5. Для SSH-ключей включите SSH-агент в Bitwarden Desktop (Настройки → SSH-агент) и отметьте в сессии «Ключи из SSH-агента». Фильтр по комментарию ключа поможет выбрать нужный.
+
+![Свойства сессии: пароль из Bitwarden, ключи из SSH-агента](docs/screenshots/session-bitwarden-dark-ru.png)
+
+**Теги** автоматически связывают запись с серверами. Пишите их в заметках записи, в названии или в пользовательском поле, через пробел или с новой строки:
+
+| Тег | Значение |
+|---|---|
+| `ssh-10.0.0.5` | любой пользователь этого хоста по SSH (`rdp-…`, `vnc-…`, `ftp-…`, `telnet-…` так же) |
+| `ssh-root@10.0.0.5` | именно этот пользователь на этом хосте |
+| `rdp-CORP\admin@srv-01` | точный, с доменом |
+| `user-root` | пользователь root на любом хосте |
+
+Запись с подходящим тегом выбирается автоматически и стоит первой (★) в окне выбора записи. Все правила: Помощь → Теги Bitwarden.
+
+Ещё: Инструменты → Bitwarden → «Найти запись…», вставка и копирование пароля в терминал (Ctrl+Shift+I / U / Y; буфер очищается через 30 с и не попадает в журнал буфера обмена), «Сохранить в Bitwarden» в окне входа.
 
 ### Сборка из исходников
 

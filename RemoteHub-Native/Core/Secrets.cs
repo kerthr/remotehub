@@ -34,7 +34,7 @@ public static class SshAgent
         pipe.Write(len); pipe.Write(request); pipe.Flush();
         var hdr = ReadExact(pipe, 4, timeoutMs);
         int n = (hdr[0] << 24) | (hdr[1] << 16) | (hdr[2] << 8) | hdr[3];
-        if (n <= 0 || n > 1 << 20) throw new IOException("Неверный ответ SSH-агента");
+        if (n <= 0 || n > 1 << 20) throw new IOException(L.T("Неверный ответ SSH-агента"));
         return ReadExact(pipe, n, timeoutMs);
     }
 
@@ -45,7 +45,7 @@ public static class SshAgent
         while (got < n)
         {
             var task = s.ReadAsync(b, got, n - got);
-            if (!task.Wait(Math.Max(1, timeoutMs - (int)t.ElapsedMilliseconds))) throw new TimeoutException("SSH-агент не ответил (подтверждение в Bitwarden?)");
+            if (!task.Wait(Math.Max(1, timeoutMs - (int)t.ElapsedMilliseconds))) throw new TimeoutException(L.T("SSH-агент не ответил (подтверждение в Bitwarden?)"));
             if (task.Result <= 0) throw new EndOfStreamException();
             got += task.Result;
         }
@@ -57,14 +57,14 @@ public static class SshAgent
     static byte[] GetString(byte[] b, ref int p)
     {
         int l = GetInt(b, ref p);
-        if (l < 0 || l > b.Length - p) throw new IOException("Неверный ответ SSH-агента");
+        if (l < 0 || l > b.Length - p) throw new IOException(L.T("Неверный ответ SSH-агента"));
         var r = new byte[l]; Array.Copy(b, p, r, 0, l); p += l; return r;
     }
 
     public static List<Identity> List()
     {
         var r = Call(new[] { REQUEST_IDENTITIES }, 10000);
-        if (r[0] != IDENTITIES_ANSWER) throw new IOException("SSH-агент отказал в списке ключей");
+        if (r[0] != IDENTITIES_ANSWER) throw new IOException(L.T("SSH-агент отказал в списке ключей"));
         int p = 1, n = GetInt(r, ref p);
         var list = new List<Identity>();
         for (int i = 0; i < n; i++)
@@ -84,7 +84,7 @@ public static class SshAgent
         PutString(o, blob); PutString(o, data);
         var f = BitConverter.GetBytes(flags); Array.Reverse(f); o.AddRange(f);
         var r = Call(o.ToArray());
-        if (r[0] != SIGN_RESPONSE) throw new IOException("SSH-агент отказал в подписи (запрос отклонён?)");
+        if (r[0] != SIGN_RESPONSE) throw new IOException(L.T("SSH-агент отказал в подписи (запрос отклонён?)"));
         int p = 1;
         return GetString(r, ref p);
     }
@@ -185,7 +185,7 @@ public static class Bitwarden
 
     static (int code, string stdout, string stderr) Run(string args, Dictionary<string, string> env = null, string stdin = null, int timeoutMs = 60000)
     {
-        var cli = FindCli() ?? throw new FileNotFoundException("Bitwarden CLI (bw) не найден. Установите: winget install Bitwarden.CLI — или укажите путь в Параметрах.");
+        var cli = FindCli() ?? throw new FileNotFoundException(L.T("Bitwarden CLI (bw) не найден. Установите: winget install Bitwarden.CLI — или укажите путь в Параметрах."));
         bool cmd = cli.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
         var psi = new ProcessStartInfo(cmd ? "cmd.exe" : cli, cmd ? $"/c \"\"{cli}\" {args}\"" : args)
         {
@@ -201,7 +201,7 @@ public static class Bitwarden
         if (stdin != null) { p.StandardInput.Write(stdin); p.StandardInput.Close(); }
         var outT = p.StandardOutput.ReadToEndAsync();
         var errT = p.StandardError.ReadToEndAsync();
-        if (!p.WaitForExit(timeoutMs)) { try { p.Kill(true); } catch { } throw new TimeoutException("bw не ответил вовремя"); }
+        if (!p.WaitForExit(timeoutMs)) { try { p.Kill(true); } catch { } throw new TimeoutException(L.T("bw не ответил вовремя")); }
         return (p.ExitCode, outT.Result.Trim(), errT.Result.Trim());
     }
 
@@ -229,9 +229,9 @@ public static class Bitwarden
     public static void SetServer(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != "https" && u.Scheme != "http"))
-            throw new ArgumentException("Адрес сервера должен начинаться с https:// (например https://vault.example.ru)");
+            throw new ArgumentException(L.T("Адрес сервера должен начинаться с https:// (например https://vault.example.ru)"));
         var server = u.GetLeftPart(UriPartial.Path).TrimEnd('/');
-        if (!SafeArg(server) || server.Any(char.IsWhiteSpace)) throw new ArgumentException("Недопустимые символы в адресе сервера");
+        if (!SafeArg(server) || server.Any(char.IsWhiteSpace)) throw new ArgumentException(L.T("Недопустимые символы в адресе сервера"));
         var (code, o, e) = Run($"config server \"{server}\"");
         if (code != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
     }
@@ -243,7 +243,7 @@ public static class Bitwarden
     /// so only a GUID is accepted — "x & calc" would otherwise run a command.
     /// </summary>
     static string Id(string id) => Guid.TryParse(id, out var g) ? g.ToString("D")
-        : throw new ArgumentException("Недопустимый идентификатор записи Bitwarden");
+        : throw new ArgumentException(L.T("Недопустимый идентификатор записи Bitwarden"));
 
     /// <summary>
     /// Logs in with e-mail + master password (+ optional 2FA). On success the vault is unlocked as well.
@@ -251,13 +251,13 @@ public static class Bitwarden
     /// </summary>
     public static string LoginWithPassword(string email, string password, int? method, string code)
     {
-        if (!SafeArg(email)) return "Недопустимые символы в e-mail";
-        if (code != null && !code.All(char.IsLetterOrDigit)) return "Код 2FA должен состоять из букв и цифр";
+        if (!SafeArg(email)) return L.T("Недопустимые символы в e-mail");
+        if (code != null && !code.All(char.IsLetterOrDigit)) return L.T("Код 2FA должен состоять из букв и цифр");
         var args = $"login \"{email.Trim()}\" --passwordenv RH_BW_MASTER --raw";
         if (method != null) args += $" --method {method}";
         if (!string.IsNullOrEmpty(code)) args += $" --code {code}";
         var (rc, o, e) = Run(args, new() { ["RH_BW_MASTER"] = password }, timeoutMs: 120000);
-        if (rc != 0 || string.IsNullOrWhiteSpace(o) || o.Contains(' ')) return string.IsNullOrEmpty(e) ? (o.Length > 0 ? o : "Вход не выполнен") : e;
+        if (rc != 0 || string.IsNullOrWhiteSpace(o) || o.Contains(' ')) return string.IsNullOrEmpty(e) ? (o.Length > 0 ? o : L.T("Вход не выполнен")) : e;
         lock (Sync) { _session = o.Trim(); _items = null; Touch(); }
         try { Run("sync"); } catch { }
         StateChanged?.Invoke();
@@ -276,7 +276,7 @@ public static class Bitwarden
     {
         var (rc, o, e) = Run("login --apikey", new() { ["BW_CLIENTID"] = clientId.Trim(), ["BW_CLIENTSECRET"] = clientSecret.Trim() }, timeoutMs: 120000);
         if (rc != 0) return string.IsNullOrEmpty(e) ? o : e;
-        try { Unlock(masterPassword); } catch (Exception ex) { return "Вход выполнен, но разблокировать не удалось: " + ex.Message; }
+        try { Unlock(masterPassword); } catch (Exception ex) { return L.T("Вход выполнен, но разблокировать не удалось: ") + ex.Message; }
         return null;
     }
 
@@ -298,7 +298,7 @@ public static class Bitwarden
     public static void Unlock(string masterPassword)
     {
         var (code, o, e) = Run("unlock --passwordenv RH_BW_MASTER --raw", new() { ["RH_BW_MASTER"] = masterPassword });
-        if (code != 0 || string.IsNullOrWhiteSpace(o)) throw new Exception(string.IsNullOrEmpty(e) ? "Неверный мастер-пароль" : e);
+        if (code != 0 || string.IsNullOrWhiteSpace(o)) throw new Exception(string.IsNullOrEmpty(e) ? L.T("Неверный мастер-пароль") : e);
         lock (Sync)
         {
             _session = o.Trim();
@@ -335,7 +335,7 @@ public static class Bitwarden
     {
         lock (Sync)
         {
-            if (_session == null) throw new InvalidOperationException("Хранилище Bitwarden заблокировано");
+            if (_session == null) throw new InvalidOperationException(L.T("Хранилище Bitwarden заблокировано"));
             Touch();
             if (!refresh && _items != null && (DateTime.Now - _itemsAt).TotalMinutes < 5) return _items;
             var (code, o, e) = Run("list items");
@@ -563,7 +563,7 @@ public static class Bitwarden
     {
         var item = new
         {
-            type = 1, name, notes = "Создано RemoteHub",
+            type = 1, name, notes = L.T("Создано RemoteHub"),
             login = new { username = user, password, uris = new[] { new { uri, match = (int?)null } } }
         };
         var json = JsonSerializer.Serialize(item);
@@ -647,7 +647,7 @@ public static class Bitwarden
         string error = null;
         for (int attempt = 0; attempt < 5; attempt++)
         {
-            var pr = UI.Dialogs.Password($"Мастер-пароль Bitwarden{(string.IsNullOrEmpty(st.email) ? "" : " для " + st.email)}" +
+            var pr = UI.Dialogs.Password(L.F("Мастер-пароль Bitwarden{0}", (string.IsNullOrEmpty(st.email) ? "" : L.T(" для ") + st.email)) +
                 (error == null ? "" : $"\n{error}"), false);
             if (pr == null) return false;
             try

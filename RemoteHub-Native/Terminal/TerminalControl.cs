@@ -89,7 +89,7 @@ public sealed class TerminalControl : Control
         Controls.Add(_sb);
 
         _findPanel = new Panel { Visible = false, Size = new Size(320, 30), BackColor = Color.FromArgb(45, 45, 48), Anchor = AnchorStyles.Top | AnchorStyles.Right, Cursor = Cursors.Default };
-        _findBox = new TextBox { Location = new Point(5, 4), Width = 200, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.FromArgb(30, 30, 30), ForeColor = Color.Gainsboro, PlaceholderText = "Поиск…" };
+        _findBox = new TextBox { Location = new Point(5, 4), Width = 200, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.FromArgb(30, 30, 30), ForeColor = Color.Gainsboro, PlaceholderText = L.T("Поиск…") };
         Button B(string t, int x, Action a) { var b = new Button { Text = t, Location = new Point(x, 3), Size = new Size(34, 24), FlatStyle = FlatStyle.Flat, ForeColor = Color.Gainsboro, TabStop = false }; b.FlatAppearance.BorderColor = Color.FromArgb(80, 80, 80); b.Click += (_, _) => a(); _findPanel.Controls.Add(b); return b; }
         B("↑", 210, () => FindNext(true)); B("↓", 246, () => FindNext(false)); B("✕", 282, HideFind);
         _findBox.KeyDown += (_, e) =>

@@ -7,7 +7,7 @@ public sealed class TagsHelpForm : Form
 {
     public TagsHelpForm(SessionInfo s = null)
     {
-        Text = "Теги Bitwarden";
+        Text = L.T("Теги Bitwarden");
         Font = new Font("Segoe UI", 9f);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
@@ -30,40 +30,40 @@ public sealed class TagsHelpForm : Form
             text.SelectionFont = text.Font; text.AppendText(desc + "\n");
         }
 
-        H("Зачем нужны теги");
-        P("Тег связывает запись Bitwarden с сервером. Запись с подходящим тегом выбирается автоматически при подключении " +
-          "(если в свойствах сессии источник пароля — Bitwarden) и стоит первой со звёздочкой ★ в окне выбора записи.\n");
-        H("Куда писать");
-        P("В заметки записи, в её название или в пользовательское поле (например, поле «tags»). " +
-          "Тегов может быть несколько — через пробел, запятую или с новой строки. Регистр букв не важен. " +
-          "Теги можно писать и в описании сессии RemoteHub.\n");
-        H("Виды тегов");
-        C("ssh-172.16.10.10", "любой пользователь этого хоста (протокол-хост)");
-        C("rdp-srv-term2", "по имени сессии вместо адреса");
-        C("ssh-root@172.16.10.10", "точный: этот пользователь на этом хосте");
-        C(@"rdp-CORP\ivanov@172.16.10.33", "точный, с доменом");
-        C("user-root", "пользователь root на любом хосте и в любом домене");
-        C("user-ivanov@corp.lan", "пользователь только из этого домена");
-        C(@"user-CORP\ivanov", "то же, другая запись домена");
-        C("ssh-172.16.10.10 user-root", "теги можно сочетать");
-        P("\nПротокол в теге: ssh, sftp, rdp, vnc, ftp, telnet. Для SSH подходят и теги sftp-…, и наоборот.\n");
-        H("Порядок в окне выбора");
-        P("1. Точный тег пользователь@хост (с совпавшим доменом — выше, чем без домена).\n" +
-          "2. Тег хоста, и пользователь совпадает (тег user-… или логин записи; с доменом — выше).\n" +
-          "3. Просто тег хоста.\n" +
-          "4. Совпадение адреса записи (ssh://172.16.10.10, rdp://…).\n" +
-          "5. Только тег user-… (без хоста).\n" +
-          "6. Остальные записи.\n");
-        H("Домен");
-        P("• Домен сессии берётся из поля «Домен» или из логина вида «DOMAIN\\ivanov» / «ivanov@domain».\n" +
-          "• Короткое и полное имя считаются одним доменом: CORP = corp.lan. Регистр не важен.\n" +
-          "• Тег без домена (user-ivanov) подходит пользователю ivanov в любом домене, но стоит ниже тега с совпавшим доменом.\n" +
-          "• Тег с другим доменом (user-ivanov@other.lan для сессии в corp.lan) пользователя не подтверждает.\n" +
-          "• Логин записи вида «CORP\\ivanov» сравнивается так же.\n");
-        H("Важно");
-        P("• Если в сессии логин не указан, теги пользователя не учитываются, а логин подставится из выбранной записи.\n" +
-          "• Одного тега user-… недостаточно для автоматического выбора пароля — нужен тег хоста или совпадение адреса.\n" +
-          "• Если сессия привязана к конкретной записи (кнопка «Выбрать…» в свойствах), теги не нужны — используется она.");
+        H(L.T("Зачем нужны теги"));
+        P(L.T("Тег связывает запись Bitwarden с сервером. Запись с подходящим тегом выбирается автоматически при подключении ") +
+          L.T("(если в свойствах сессии источник пароля — Bitwarden) и стоит первой со звёздочкой ★ в окне выбора записи.\n"));
+        H(L.T("Куда писать"));
+        P(L.T("В заметки записи, в её название или в пользовательское поле (например, поле «tags»). ") +
+          L.T("Тегов может быть несколько — через пробел, запятую или с новой строки. Регистр букв не важен. ") +
+          L.T("Теги можно писать и в описании сессии RemoteHub.\n"));
+        H(L.T("Виды тегов"));
+        C("ssh-172.16.10.10", L.T("любой пользователь этого хоста (протокол-хост)"));
+        C("rdp-srv-term2", L.T("по имени сессии вместо адреса"));
+        C("ssh-root@172.16.10.10", L.T("точный: этот пользователь на этом хосте"));
+        C(@"rdp-CORP\ivanov@172.16.10.33", L.T("точный, с доменом"));
+        C("user-root", L.T("пользователь root на любом хосте и в любом домене"));
+        C("user-ivanov@corp.lan", L.T("пользователь только из этого домена"));
+        C(@"user-CORP\ivanov", L.T("то же, другая запись домена"));
+        C("ssh-172.16.10.10 user-root", L.T("теги можно сочетать"));
+        P(L.T("\nПротокол в теге: ssh, sftp, rdp, vnc, ftp, telnet. Для SSH подходят и теги sftp-…, и наоборот.\n"));
+        H(L.T("Порядок в окне выбора"));
+        P(L.T("1. Точный тег пользователь@хост (с совпавшим доменом — выше, чем без домена).\n") +
+          L.T("2. Тег хоста, и пользователь совпадает (тег user-… или логин записи; с доменом — выше).\n") +
+          L.T("3. Просто тег хоста.\n") +
+          L.T("4. Совпадение адреса записи (ssh://172.16.10.10, rdp://…).\n") +
+          L.T("5. Только тег user-… (без хоста).\n") +
+          L.T("6. Остальные записи.\n"));
+        H(L.T("Домен"));
+        P(L.T("• Домен сессии берётся из поля «Домен» или из логина вида «DOMAIN\\ivanov» / «ivanov@domain».\n") +
+          L.T("• Короткое и полное имя считаются одним доменом: CORP = corp.lan. Регистр не важен.\n") +
+          L.T("• Тег без домена (user-ivanov) подходит пользователю ivanov в любом домене, но стоит ниже тега с совпавшим доменом.\n") +
+          L.T("• Тег с другим доменом (user-ivanov@other.lan для сессии в corp.lan) пользователя не подтверждает.\n") +
+          L.T("• Логин записи вида «CORP\\ivanov» сравнивается так же.\n"));
+        H(L.T("Важно"));
+        P(L.T("• Если в сессии логин не указан, теги пользователя не учитываются, а логин подставится из выбранной записи.\n") +
+          L.T("• Одного тега user-… недостаточно для автоматического выбора пароля — нужен тег хоста или совпадение адреса.\n") +
+          L.T("• Если сессия привязана к конкретной записи (кнопка «Выбрать…» в свойствах), теги не нужны — используется она."));
 
         Controls.Add(text);
         text.SelectionStart = 0; text.SelectionLength = 0;
@@ -74,20 +74,20 @@ public sealed class TagsHelpForm : Form
             var t = Bitwarden.TagsOf(s);
             var tags = t.Exact.Concat(t.Host).Concat(t.User).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var panel = new Panel { Dock = DockStyle.Top, Height = 92, Padding = new Padding(10, 8, 10, 6) };
-            var cap = new Label { Text = $"Теги для сессии «{(string.IsNullOrEmpty(s.Name) ? s.Host : s.Name)}»:", Dock = DockStyle.Top, Height = 20, Font = bold };
+            var cap = new Label { Text = L.F("Теги для сессии «{0}»:", (string.IsNullOrEmpty(s.Name) ? s.Host : s.Name)), Dock = DockStyle.Top, Height = 20, Font = bold };
             var box = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, Font = mono, Text = string.Join(" ", tags), ScrollBars = ScrollBars.Vertical };
-            var copy = new Button { Text = "Копировать", Dock = DockStyle.Right, Width = 100 };
-            copy.Click += (_, _) => { try { Clipboard.SetText(box.Text); copy.Text = "Скопировано"; } catch { } };
+            var copy = new Button { Text = L.T("Копировать"), Dock = DockStyle.Right, Width = 100 };
+            copy.Click += (_, _) => { try { Clipboard.SetText(box.Text); copy.Text = L.T("Скопировано"); } catch { } };
             var row = new Panel { Dock = DockStyle.Fill };
             row.Controls.Add(box); row.Controls.Add(copy);
             panel.Controls.Add(row); panel.Controls.Add(cap);
             Controls.Add(panel);
             if (string.IsNullOrEmpty(t.Login))
-                cap.Text += "  (логин не указан — тегов пользователя нет)";
+                cap.Text += L.T("  (логин не указан — тегов пользователя нет)");
         }
 
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
-        var ok = new Button { Text = "Закрыть", DialogResult = DialogResult.OK, Size = new Size(90, 28) };
+        var ok = new Button { Text = L.T("Закрыть"), DialogResult = DialogResult.OK, Size = new Size(90, 28) };
         bottom.Controls.Add(ok);
         AcceptButton = ok; CancelButton = ok;
         Controls.Add(bottom);

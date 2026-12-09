@@ -125,20 +125,20 @@ public class Workspace : Panel, IThemed
 
     public static string Title(PaneLayout l) => l switch
     {
-        PaneLayout.Single => "Одна панель",
-        PaneLayout.Cols2 => "2 рядом",
-        PaneLayout.Rows2 => "2 друг под другом",
-        PaneLayout.Cols3 => "3 рядом",
-        PaneLayout.Rows3 => "3 друг под другом",
+        PaneLayout.Single => L.T("Одна панель"),
+        PaneLayout.Cols2 => L.T("2 рядом"),
+        PaneLayout.Rows2 => L.T("2 друг под другом"),
+        PaneLayout.Cols3 => L.T("3 рядом"),
+        PaneLayout.Rows3 => L.T("3 друг под другом"),
         PaneLayout.Grid4 => "2 × 2",
         PaneLayout.Grid6 => "3 × 2",
         PaneLayout.Grid9 => "3 × 3",
         PaneLayout.Grid16 => "4 × 4",
-        PaneLayout.LeftBig => "Большая слева, две справа",
-        PaneLayout.RightBig => "Большая справа, две слева",
-        PaneLayout.TopBig => "Большая сверху, две снизу",
-        PaneLayout.BottomBig => "Большая снизу, две сверху",
-        _ => "Своя раскладка"
+        PaneLayout.LeftBig => L.T("Большая слева, две справа"),
+        PaneLayout.RightBig => L.T("Большая справа, две слева"),
+        PaneLayout.TopBig => L.T("Большая сверху, две снизу"),
+        PaneLayout.BottomBig => L.T("Большая снизу, две сверху"),
+        _ => L.T("Своя раскладка")
     };
 
     /// <summary>Pane rectangles of a preset in a unit square (for menu icons).</summary>
@@ -802,7 +802,7 @@ public class TabPane : Panel
         if (Tabs.Count > 0 || Owner.PaneCount < 2) return;
         var m = new ContextMenuStrip();
         Theme.ApplyMenu(m);
-        m.Items.Add("Закрыть панель", Icons.Tool(Icons.Close), (_, _) => BeginInvoke(() => Owner.RemovePane(this)));
+        m.Items.Add(L.T("Закрыть панель"), Icons.Tool(Icons.Close), (_, _) => BeginInvoke(() => Owner.RemovePane(this)));
         m.Closed += (_, _) => BeginInvoke(m.Dispose);
         Theme.ShowMenu(m, screen);
     }
@@ -822,7 +822,7 @@ public class TabPane : Panel
         _empty = new Label
         {
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, AllowDrop = true,
-            Text = "Нет открытых сессий\n\nДвойной щелчок по сессии в списке, перетаскивание её сюда\nили адрес в строке подключения сверху (Enter)\n\nВкладку можно перетащить к краю любой панели — она откроется рядом.\nПустую панель закрывает правый щелчок.",
+            Text = L.T("Нет открытых сессий\n\nДвойной щелчок по сессии в списке, перетаскивание её сюда\nили адрес в строке подключения сверху (Enter)\n\nВкладку можно перетащить к краю любой панели — она откроется рядом.\nПустую панель закрывает правый щелчок."),
             Font = new Font("Segoe UI", 10f)
         };
         _empty.DoubleClick += (_, _) => Owner.RaiseNewLocal(this);
@@ -1102,7 +1102,7 @@ public class TabStrip : Control
             var it = new ToolStripMenuItem(v.Title, Icons.ForProtocol(v.Info.Protocol), (_, _) => _pane.Owner.Select(v)) { Checked = v == _pane.Active };
             m.Items.Add(it);
         }
-        if (m.Items.Count == 0) m.Items.Add(new ToolStripMenuItem("(нет вкладок)") { Enabled = false });
+        if (m.Items.Count == 0) m.Items.Add(new ToolStripMenuItem(L.T("(нет вкладок)")) { Enabled = false });
         Theme.ApplyMenu(m);
         Theme.ShowMenu(m, PointToScreen(new Point(_menu.Right, _menu.Bottom)), alignRight: true);
     }

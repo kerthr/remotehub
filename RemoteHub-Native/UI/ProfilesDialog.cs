@@ -50,7 +50,7 @@ public sealed class ProfilesDialog : Form
 
     public ProfilesDialog()
     {
-        Text = "Профили авторизации";
+        Text = L.T("Профили авторизации");
         Font = new Font("Segoe UI", 9f);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
@@ -62,7 +62,7 @@ public sealed class ProfilesDialog : Form
         _work = Store.Profiles.Select(p => p.Clone()).ToList();
 
         // ---------- left: profile list ----------
-        var listTitle = new Label { Text = "Профили", Dock = DockStyle.Top, Height = 30, Font = _bold, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
+        var listTitle = new Label { Text = L.T("Профили"), Dock = DockStyle.Top, Height = 30, Font = _bold, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
         _list = new ListBox
         {
             Dock = DockStyle.Fill, IntegralHeight = false, BorderStyle = BorderStyle.None,
@@ -77,12 +77,12 @@ public sealed class ProfilesDialog : Form
         leftBtns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         leftBtns.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         leftBtns.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        var import = new Button { Text = "Импорт из Xshell…", Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0), Tag = Icons.Import, TextImageRelation = TextImageRelation.ImageBeforeText };
-        new ToolTip().SetToolTip(import, "Профили авторизации и пароли из Xshell (Common\\Credential), с привязкой к сессиям");
+        var import = new Button { Text = L.T("Импорт из Xshell…"), Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0), Tag = Icons.Import, TextImageRelation = TextImageRelation.ImageBeforeText };
+        new ToolTip().SetToolTip(import, L.T("Профили авторизации и пароли из Xshell (Common\\Credential), с привязкой к сессиям"));
         import.Click += (_, _) => { CommitCurrent(); SaveAll(); DialogResult = DialogResult.Retry; };
         leftBtns.Controls.Add(import, 0, 1); leftBtns.SetColumnSpan(import, 2);
-        _add = new Button { Text = "Добавить", Dock = DockStyle.Fill, Margin = new Padding(0, 0, 3, 0), TextImageRelation = TextImageRelation.ImageBeforeText };
-        _del = new Button { Text = "Удалить", Dock = DockStyle.Fill, Margin = new Padding(3, 0, 0, 0), TextImageRelation = TextImageRelation.ImageBeforeText };
+        _add = new Button { Text = L.T("Добавить"), Dock = DockStyle.Fill, Margin = new Padding(0, 0, 3, 0), TextImageRelation = TextImageRelation.ImageBeforeText };
+        _del = new Button { Text = L.T("Удалить"), Dock = DockStyle.Fill, Margin = new Padding(3, 0, 0, 0), TextImageRelation = TextImageRelation.ImageBeforeText };
         _add.Click += (_, _) => AddProfile();
         _del.Click += (_, _) => DeleteProfile();
         leftBtns.Controls.Add(_add, 0, 0); leftBtns.Controls.Add(_del, 1, 0);
@@ -115,40 +115,40 @@ public sealed class ProfilesDialog : Form
         }
         void Wide(Control c) { t.Controls.Add(c, 0, row); t.SetColumnSpan(c, 3); row++; }
 
-        Wide(new SectionLabel("Учётные данные"));
-        _name = Row("Название:", cue: "например, Админ домена");
-        _login = Row("Логин:", cue: "user, DOMAIN\\user или user@domain");
+        Wide(new SectionLabel(L.T("Учётные данные")));
+        _name = Row(L.T("Название:"), cue: L.T("например, Админ домена"));
+        _login = Row(L.T("Логин:"), cue: L.T("user, DOMAIN\\user или user@domain"));
         _login.TextChanged += (_, _) => AutoSplitDomain();
-        _domain = Row("Домен:", cue: "заполняется из логина; нужен для RDP");
-        _eye = Small(Icons.Info, "Показать пароль (удерживать)");
+        _domain = Row(L.T("Домен:"), cue: L.T("заполняется из логина; нужен для RDP"));
+        _eye = Small(Icons.Info, L.T("Показать пароль (удерживать)"));
         _eye.Tag = "";
-        _pass = Row("Пароль:", _eye, pwd: true);
+        _pass = Row(L.T("Пароль:"), _eye, pwd: true);
         _eye.MouseDown += (_, _) => _pass.UseSystemPasswordChar = false;
         _eye.MouseUp += (_, _) => _pass.UseSystemPasswordChar = true;
 
-        Wide(new SectionLabel("SSH-ключ"));
-        _useKey = new CheckBox { Text = "Входить по ключу", AutoSize = true, Margin = new Padding(0, 4, 0, 2) };
+        Wide(new SectionLabel(L.T("SSH-ключ")));
+        _useKey = new CheckBox { Text = L.T("Входить по ключу"), AutoSize = true, Margin = new Padding(0, 4, 0, 2) };
         Wide(_useKey);
-        _browse = Small(Icons.FolderOpen, "Выбрать файл ключа");
-        _key = Row("Файл ключа:", _browse, cue: "id_ed25519, .pem, .ppk");
-        _browse.Click += (_, _) => { using var d = new OpenFileDialog { Title = "Закрытый ключ" }; if (d.ShowDialog(this) == DialogResult.OK) { _key.Text = d.FileName; _useKey.Checked = true; } };
-        _keyPass = Row("Пароль ключа:", pwd: true);
-        _useAgent = new CheckBox { Text = "Ключи из SSH-агента (Bitwarden Desktop, OpenSSH)", AutoSize = true, Margin = new Padding(0, 6, 0, 2) };
+        _browse = Small(Icons.FolderOpen, L.T("Выбрать файл ключа"));
+        _key = Row(L.T("Файл ключа:"), _browse, cue: "id_ed25519, .pem, .ppk");
+        _browse.Click += (_, _) => { using var d = new OpenFileDialog { Title = L.T("Закрытый ключ") }; if (d.ShowDialog(this) == DialogResult.OK) { _key.Text = d.FileName; _useKey.Checked = true; } };
+        _keyPass = Row(L.T("Пароль ключа:"), pwd: true);
+        _useAgent = new CheckBox { Text = L.T("Ключи из SSH-агента (Bitwarden Desktop, OpenSSH)"), AutoSize = true, Margin = new Padding(0, 6, 0, 2) };
         Wide(_useAgent);
-        _agentFilter = Row("Ключ агента:", cue: "часть имени или комментария ключа; пусто — любой");
+        _agentFilter = Row(L.T("Ключ агента:"), cue: L.T("часть имени или комментария ключа; пусто — любой"));
 
-        Wide(new SectionLabel("Теги — к каким серверам подходит"));
+        Wide(new SectionLabel(L.T("Теги — к каким серверам подходит")));
         _tags = new TextBox { Multiline = true, Height = 72, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, Font = new Font("Consolas", 9.5f), Margin = new Padding(0, 4, 0, 4) };
         t.Controls.Add(_tags, 0, row); t.SetColumnSpan(_tags, 2);
-        var tagsHelp = Small(Icons.Help, "Справка по тегам");
+        var tagsHelp = Small(Icons.Help, L.T("Справка по тегам"));
         tagsHelp.Anchor = AnchorStyles.Top;
         tagsHelp.Click += (_, _) => TagsHelpForm.Show(this);
         t.Controls.Add(tagsHelp, 2, row); row++;
-        var hint = new Label { Text = "По одному на строку или через пробел: ssh-172.16.10.10, rdp-srv-term2, user-root@corp.lan. По тегам профиль предлагается первым, в Bitwarden они хранятся в заметках.", AutoSize = true, Margin = new Padding(0, 2, 0, 0), Tag = "dim" };
+        var hint = new Label { Text = L.T("По одному на строку или через пробел: ssh-172.16.10.10, rdp-srv-term2, user-root@corp.lan. По тегам профиль предлагается первым, в Bitwarden они хранятся в заметках."), AutoSize = true, Margin = new Padding(0, 2, 0, 0), Tag = "dim" };
         Wide(hint);
         t.SizeChanged += (_, _) => hint.MaximumSize = new Size(Math.Max(200, t.ClientSize.Width - t.Padding.Horizontal), 0);
 
-        _empty = new Label { Text = "Профилей пока нет.\nНажмите «Добавить», чтобы создать общий логин и пароль для нескольких сессий,\nили перенесите их из Xshell кнопкой «Импорт из Xshell…».", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Visible = false, Tag = "dim" };
+        _empty = new Label { Text = L.T("Профилей пока нет.\nНажмите «Добавить», чтобы создать общий логин и пароль для нескольких сессий,\nили перенесите их из Xshell кнопкой «Импорт из Xshell…»."), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Visible = false, Tag = "dim" };
         _editorHost = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         _editorHost.Controls.Add(t);
         _editorHost.Controls.Add(_empty);
@@ -161,17 +161,17 @@ public sealed class ProfilesDialog : Form
         m.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         var bwTitle = new SectionLabel("Bitwarden");
         m.Controls.Add(bwTitle, 0, 0); m.SetColumnSpan(bwTitle, 4);
-        m.Controls.Add(new Label { Text = "Хранение паролей:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 0, 0) }, 0, 1);
+        m.Controls.Add(new Label { Text = L.T("Хранение паролей:"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 0, 0) }, 0, 1);
         _storage = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(0, 3, 12, 3) };
-        _storage.Items.AddRange(new object[] { "Только на этом ПК", "На ПК и в Bitwarden", "Только в Bitwarden" });
+        _storage.Items.AddRange(new object[] { L.T("Только на этом ПК"), L.T("На ПК и в Bitwarden"), L.T("Только в Bitwarden") });
         m.Controls.Add(_storage, 1, 1);
-        m.Controls.Add(new Label { Text = "Синхронизация:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 0, 0) }, 2, 1);
+        m.Controls.Add(new Label { Text = L.T("Синхронизация:"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 0, 0) }, 2, 1);
         _sync = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(0, 3, 0, 3) };
-        _sync.Items.AddRange(new object[] { "Выключена", "Вручную", "Автоматически" });
+        _sync.Items.AddRange(new object[] { L.T("Выключена"), L.T("Вручную"), L.T("Автоматически") });
         m.Controls.Add(_sync, 3, 1);
         _syncInfo = new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 0, 0), Tag = "dim" };
         m.Controls.Add(_syncInfo, 0, 2); m.SetColumnSpan(_syncInfo, 3);
-        var syncNow = new Button { Text = "Синхронизировать сейчас", AutoSize = true, Anchor = AnchorStyles.Right, Margin = new Padding(0, 6, 0, 0), Padding = new Padding(8, 0, 8, 0), Tag = Icons.Refresh, TextImageRelation = TextImageRelation.ImageBeforeText };
+        var syncNow = new Button { Text = L.T("Синхронизировать сейчас"), AutoSize = true, Anchor = AnchorStyles.Right, Margin = new Padding(0, 6, 0, 0), Padding = new Padding(8, 0, 8, 0), Tag = Icons.Refresh, TextImageRelation = TextImageRelation.ImageBeforeText };
         syncNow.Click += (_, _) => DoSync();
         m.Controls.Add(syncNow, 3, 2);
         _bw = new Panel { Dock = DockStyle.Bottom, Height = 118 };
@@ -179,8 +179,8 @@ public sealed class ProfilesDialog : Form
 
         // ---------- dialog buttons ----------
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10, 10, 10, 8) };
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(100, 30), Margin = new Padding(6, 0, 0, 0) };
-        _ok = new Button { Text = "Сохранить", Size = new Size(110, 30), Margin = new Padding(6, 0, 0, 0) };
+        var cancel = new Button { Text = L.T("Отмена"), DialogResult = DialogResult.Cancel, Size = new Size(100, 30), Margin = new Padding(6, 0, 0, 0) };
+        _ok = new Button { Text = L.T("Сохранить"), Size = new Size(110, 30), Margin = new Padding(6, 0, 0, 0) };
         _ok.Click += (_, _) => { CommitCurrent(); SaveAll(); DialogResult = DialogResult.OK; };
         buttons.Controls.Add(cancel); buttons.Controls.Add(_ok);
         CancelButton = cancel;
@@ -263,16 +263,16 @@ public sealed class ProfilesDialog : Form
         }
         int pad = 12, h = r.Height / 2;
         var flags = TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
-        TextRenderer.DrawText(g, string.IsNullOrWhiteSpace(p.Name) ? "Профиль" : p.Name, _bold,
+        TextRenderer.DrawText(g, string.IsNullOrWhiteSpace(p.Name) ? L.T("Профиль") : p.Name, _bold,
             new Rectangle(r.X + pad, r.Y + 4, r.Width - pad - 6, h), Theme.Text, flags | TextFormatFlags.Bottom);
 
         var parts = new List<string>();
         var login = ProfileEngine.FullLogin(p);
-        parts.Add(string.IsNullOrEmpty(login) ? "без логина" : login);
-        if (p.UseKey || p.UseAgent) parts.Add("ключ");
+        parts.Add(string.IsNullOrEmpty(login) ? L.T("без логина") : login);
+        if (p.UseKey || p.UseAgent) parts.Add(L.T("ключ"));
         if (!string.IsNullOrEmpty(p.BitwardenItemId)) parts.Add("Bitwarden");
         int tags = (p.Tags ?? "").Split(new[] { ' ', '\n', '\r', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length;
-        if (tags > 0) parts.Add($"тегов: {tags}");
+        if (tags > 0) parts.Add(L.F("тегов: {0}", tags));
         TextRenderer.DrawText(g, string.Join("  ·  ", parts), Font,
             new Rectangle(r.X + pad, r.Y + h, r.Width - pad - 6, h - 4), Theme.TextDim, flags | TextFormatFlags.Top);
     }
@@ -286,10 +286,10 @@ public sealed class ProfilesDialog : Form
 
     void UpdateSyncInfo()
     {
-        var store = Store.Settings.ProfileStorage switch { "both" => "пароли на ПК и в Bitwarden", "bw" => "пароли только в Bitwarden", _ => "пароли только на этом ПК" };
-        var sync = Store.Settings.ProfileSync switch { "manual" => "по кнопке", "auto" => "автоматически", _ => "выключена" };
-        var when = Store.Settings.ProfileSyncedAt is { } d ? $"  ·  последняя: {d:dd.MM HH:mm}" : "";
-        _syncInfo.Text = $"Сейчас: {store}, синхронизация {sync}{when}. Папка в Bitwarden: «{Store.Settings.BitwardenFolder}».";
+        var store = Store.Settings.ProfileStorage switch { "both" => L.T("пароли на ПК и в Bitwarden"), "bw" => L.T("пароли только в Bitwarden"), _ => L.T("пароли только на этом ПК") };
+        var sync = Store.Settings.ProfileSync switch { "manual" => L.T("по кнопке"), "auto" => L.T("автоматически"), _ => L.T("выключена") };
+        var when = Store.Settings.ProfileSyncedAt is { } d ? L.F("  ·  последняя: {0:dd.MM HH:mm}", d) : "";
+        _syncInfo.Text = L.F("Сейчас: {0}, синхронизация {1}{2}. Папка в Bitwarden: «{3}».", store, sync, when, Store.Settings.BitwardenFolder);
     }
 
     void LoadList()
@@ -334,7 +334,7 @@ public sealed class ProfilesDialog : Form
     void CommitCurrent()
     {
         if (_current == null || _loading) return;
-        _current.Name = string.IsNullOrWhiteSpace(_name.Text) ? "Профиль" : _name.Text.Trim();
+        _current.Name = string.IsNullOrWhiteSpace(_name.Text) ? L.T("Профиль") : _name.Text.Trim();
         _current.Username = _login.Text.Trim();
         _current.Domain = _domain.Text.Trim();
         _current.UseKey = _useKey.Checked; _current.KeyFile = _key.Text.Trim();
@@ -364,7 +364,7 @@ public sealed class ProfilesDialog : Form
     void AddProfile()
     {
         CommitCurrent();
-        var p = new CredentialProfile { Name = "Новый профиль" };
+        var p = new CredentialProfile { Name = L.T("Новый профиль") };
         _work.Add(p);
         _list.Items.Add(p.Name);
         _list.SelectedIndex = _list.Items.Count - 1;
@@ -377,7 +377,7 @@ public sealed class ProfilesDialog : Form
         if (i < 0) return;
         var p = _work[i];
         int used = Store.Root.AllSessions().Count(s => s.CredProfileId == p.Id);
-        if (MessageBox.Show(this, $"Удалить профиль «{p.Name}»?" + (used > 0 ? $"\nОн используется в сессиях: {used}." : ""), "Профили", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        if (MessageBox.Show(this, L.F("Удалить профиль «{0}»?", p.Name) + (used > 0 ? L.F("\nОн используется в сессиях: {0}.", used) : ""), L.T("Профили"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         _deleted.Add(p);
         _current = null;
         _work.RemoveAt(i);
@@ -423,9 +423,9 @@ public sealed class ProfilesDialog : Form
             LoadList();
             UpdateSyncInfo();
             if (_list.Items.Count > 0) _list.SelectedIndex = 0; else SetEditor(false);
-            MessageBox.Show(this, msg, "Синхронизация Bitwarden");
+            MessageBox.Show(this, msg, L.T("Синхронизация Bitwarden"));
         }
         catch (OperationCanceledException) { Cursor = Cursors.Default; }
-        catch (Exception ex) { Cursor = Cursors.Default; MessageBox.Show(this, ex.Message, "Синхронизация Bitwarden"); }
+        catch (Exception ex) { Cursor = Cursors.Default; MessageBox.Show(this, ex.Message, L.T("Синхронизация Bitwarden")); }
     }
 }

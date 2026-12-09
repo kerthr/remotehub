@@ -246,7 +246,7 @@ public static class Secret
     /// <summary>Turns the master password on and seals every saved password with it. Returns the number re-encrypted.</summary>
     public static int Enable(string master)
     {
-        if (MasterEnabled) throw new InvalidOperationException("Мастер-пароль уже задан");
+        if (MasterEnabled) throw new InvalidOperationException(L.T("Мастер-пароль уже задан"));
         var plain = ReadAll();
         using var ec = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
         var priv = ec.ExportPkcs8PrivateKey();
@@ -262,7 +262,7 @@ public static class Secret
     public static void Change(string master)
     {
         byte[] priv; lock (Sync) priv = _priv?.ToArray();
-        if (priv == null) throw new InvalidOperationException("Сначала разблокируйте пароли");
+        if (priv == null) throw new InvalidOperationException(L.T("Сначала разблокируйте пароли"));
         Store.Settings.MasterPrivateKey = Wrap(priv, master);
         CryptographicOperations.ZeroMemory(priv);
         Store.SaveSettings();
@@ -271,7 +271,7 @@ public static class Secret
     /// <summary>Back to DPAPI only (the vault must be unlocked). Returns the number re-encrypted.</summary>
     public static int Disable()
     {
-        if (!Unlocked) throw new InvalidOperationException("Сначала разблокируйте пароли");
+        if (!Unlocked) throw new InvalidOperationException(L.T("Сначала разблокируйте пароли"));
         var plain = ReadAll();
         Store.Settings.MasterPublicKey = null;
         Store.Settings.MasterPrivateKey = null;
@@ -285,7 +285,7 @@ public static class Secret
 public class SessionInfo
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Новая сессия";
+    public string Name { get; set; } = L.T("Новая сессия");
     public Protocol Protocol { get; set; } = Protocol.SSH;
     public string Host { get; set; } = "";
     public int Port { get; set; } = 22;
@@ -412,7 +412,7 @@ public class SessionInfo
 public class FolderNode
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Папка";
+    public string Name { get; set; } = L.T("Папка");
     public bool Expanded { get; set; } = true;
     public List<FolderNode> Folders { get; set; } = new();
     public List<SessionInfo> Sessions { get; set; } = new();
@@ -494,6 +494,13 @@ public class AppSettings
     public DateTime? ProfileSyncedAt { get; set; }
     /// <summary>One-time 2.4.4 fix of Light terminal schemes set by an accidental mouse-wheel scroll.</summary>
     public bool SchemeFixDone { get; set; }
+    /// <summary>Check GitHub for a new version at startup (at most once a day).</summary>
+    public bool CheckUpdates { get; set; } = true;
+    public DateTime? UpdateCheckedAt { get; set; }
+    /// <summary>Version the user chose to skip ("Пропустить эту версию").</summary>
+    public string SkippedUpdate { get; set; } = "";
+    /// <summary>Interface language: "ru", "en" or empty = as in Windows. Applies after a restart.</summary>
+    public string Language { get; set; } = "";
 
     // Optional master password (see Secret)
     /// <summary>Public key that seals saved passwords; null = no master password (DPAPI only).</summary>
@@ -511,7 +518,7 @@ public class AppSettings
 public class CredentialProfile
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Профиль";
+    public string Name { get; set; } = L.T("Профиль");
     public string Username { get; set; } = "";
     public string Domain { get; set; } = "";
     public string PasswordEnc { get; set; }
@@ -565,7 +572,7 @@ public static class Store
         }
     }
 
-    public static FolderNode Root { get; private set; } = new() { Name = "Все сессии" };
+    public static FolderNode Root { get; private set; } = new() { Name = L.T("Все сессии") };
     public static AppSettings Settings { get; private set; } = new();
     public static List<CredentialProfile> Profiles { get; private set; } = new();
 
@@ -584,9 +591,9 @@ public static class Store
         catch (Exception ex)
         {
             File.Copy(SessionsFile, SessionsFile + ".broken-" + DateTime.Now.ToString("yyyyMMddHHmmss"), true);
-            MessageBox.Show("Не удалось прочитать sessions.json: " + ex.Message + "\nСоздана резервная копия.", "RemoteHub");
+            MessageBox.Show(L.T("Не удалось прочитать sessions.json: ") + ex.Message + L.T("\nСоздана резервная копия."), "RemoteHub");
         }
-        Root.Name = "Все сессии";
+        Root.Name = L.T("Все сессии");
         try
         {
             if (File.Exists(SettingsFile))

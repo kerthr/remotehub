@@ -26,14 +26,14 @@ public class SessionTreePanel : UserControl, IThemed
     public SessionTreePanel()
     {
         Font = new Font("Segoe UI", 9f);
-        _header = new Label { Text = "Управление сессиями", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
+        _header = new Label { Text = L.T("Управление сессиями"), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
         _close = new Button { Text = "✕", Dock = DockStyle.Right, Width = 24, FlatStyle = FlatStyle.Flat, TabStop = false };
         _close.FlatAppearance.BorderSize = 0;
         _close.Click += (_, _) => CloseRequested?.Invoke();
         var hdr = new Panel { Dock = DockStyle.Top, Height = 24 };
         hdr.Controls.Add(_header); hdr.Controls.Add(_close);
 
-        _search = new TextBox { Dock = DockStyle.Top, PlaceholderText = "Поиск сессий… (имя, хост, описание)" };
+        _search = new TextBox { Dock = DockStyle.Top, PlaceholderText = L.T("Поиск сессий… (имя, хост, описание)") };
         _search.TextChanged += (_, _) => Reload();
         _search.KeyDown += (_, e) =>
         {
@@ -193,22 +193,22 @@ public class SessionTreePanel : UserControl, IThemed
         switch (Tree.SelectedNode?.Tag)
         {
             case SessionInfo s:
-                Row("Имя", s.Name);
-                Row("Тип", "Сессия");
-                Row("Протокол", s.Protocol.ToString().ToUpperInvariant());
-                if (s.Protocol == Protocol.Local) Row("Команда", s.LocalShell);
-                else if (s.Protocol == Protocol.Serial) Row("Порт", $"{s.SerialPort} @ {s.BaudRate}");
-                else { Row("Хост", s.Host); Row("Порт", s.Port.ToString()); }
-                Row("Логин", string.IsNullOrEmpty(s.Domain) ? s.Username : s.Domain + "\\" + s.Username);
-                Row("Пароль", string.IsNullOrEmpty(s.PasswordEnc) ? (s.UseKey ? "ключ " + Path.GetFileName(s.KeyFile) : "не сохранён") : "сохранён");
-                Row("Описание", s.Description);
-                Row("Подключение", s.LastConnected?.ToString("dd.MM.yyyy HH:mm") ?? "—");
+                Row(L.T("Имя"), s.Name);
+                Row(L.T("Тип"), L.T("Сессия"));
+                Row(L.T("Протокол"), s.Protocol.ToString().ToUpperInvariant());
+                if (s.Protocol == Protocol.Local) Row(L.T("Команда"), s.LocalShell);
+                else if (s.Protocol == Protocol.Serial) Row(L.T("Порт"), $"{s.SerialPort} @ {s.BaudRate}");
+                else { Row(L.T("Хост"), s.Host); Row(L.T("Порт"), s.Port.ToString()); }
+                Row(L.T("Логин"), string.IsNullOrEmpty(s.Domain) ? s.Username : s.Domain + "\\" + s.Username);
+                Row(L.T("Пароль"), string.IsNullOrEmpty(s.PasswordEnc) ? (s.UseKey ? L.T("ключ ") + Path.GetFileName(s.KeyFile) : L.T("не сохранён")) : L.T("сохранён"));
+                Row(L.T("Описание"), s.Description);
+                Row(L.T("Подключение"), s.LastConnected?.ToString("dd.MM.yyyy HH:mm") ?? "—");
                 break;
             case FolderNode f:
-                Row("Имя", f.Name);
-                Row("Тип", "Папка");
-                Row("Подпункты", f.CountItems().ToString());
-                Row("Сессий", f.AllSessions().Count().ToString());
+                Row(L.T("Имя"), f.Name);
+                Row(L.T("Тип"), L.T("Папка"));
+                Row(L.T("Подпункты"), f.CountItems().ToString());
+                Row(L.T("Сессий"), f.AllSessions().Count().ToString());
                 break;
         }
         _props.EndUpdate();
@@ -242,43 +242,43 @@ public class SessionTreePanel : UserControl, IThemed
         var m = new ContextMenuStrip();
         if (node?.Tag is SessionInfo s)
         {
-            var c = m.Items.Add("Подключить", Icons.Tool(Icons.Play), (_, _) => ConnectRequested?.Invoke(s, -1));
+            var c = m.Items.Add(L.T("Подключить"), Icons.Tool(Icons.Play), (_, _) => ConnectRequested?.Invoke(s, -1));
             c.Font = new Font(m.Font, FontStyle.Bold);
             if (PaneCount() > 1)
             {
-                var sub = new ToolStripMenuItem("Подключить в панели");
-                for (int i = 0; i < PaneCount(); i++) { int idx = i; sub.DropDownItems.Add($"Панель {i + 1}", null, (_, _) => ConnectRequested?.Invoke(s, idx)); }
+                var sub = new ToolStripMenuItem(L.T("Подключить в панели"));
+                for (int i = 0; i < PaneCount(); i++) { int idx = i; sub.DropDownItems.Add(L.F("Панель {0}", i + 1), null, (_, _) => ConnectRequested?.Invoke(s, idx)); }
                 m.Items.Add(sub);
             }
-            if (s.Protocol == Protocol.SSH) m.Items.Add("Открыть SFTP", Icons.ForProtocol(Protocol.SFTP), (_, _) => SftpRequested?.Invoke(s));
+            if (s.Protocol == Protocol.SSH) m.Items.Add(L.T("Открыть SFTP"), Icons.ForProtocol(Protocol.SFTP), (_, _) => SftpRequested?.Invoke(s));
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Свойства…\tAlt+Enter", Icons.Tool(Icons.Settings), (_, _) => EditRequested?.Invoke(s));
-            m.Items.Add("Переименовать\tF2", Icons.Tool(Icons.Rename), (_, _) => node.BeginEdit());
-            m.Items.Add("Дублировать\tCtrl+D", Icons.Tool(Icons.Copy), (_, _) => Duplicate(s));
-            m.Items.Add("Копировать адрес", null, (_, _) => Clipboard.SetText(s.Protocol == Protocol.Local ? s.LocalShell : s.Host));
-            m.Items.Add("Удалить\tDel", Icons.Tool(Icons.Delete), (_, _) => DeleteSelected());
+            m.Items.Add(L.T("Свойства…\tAlt+Enter"), Icons.Tool(Icons.Settings), (_, _) => EditRequested?.Invoke(s));
+            m.Items.Add(L.T("Переименовать\tF2"), Icons.Tool(Icons.Rename), (_, _) => node.BeginEdit());
+            m.Items.Add(L.T("Дублировать\tCtrl+D"), Icons.Tool(Icons.Copy), (_, _) => Duplicate(s));
+            m.Items.Add(L.T("Копировать адрес"), null, (_, _) => Clipboard.SetText(s.Protocol == Protocol.Local ? s.LocalShell : s.Host));
+            m.Items.Add(L.T("Удалить\tDel"), Icons.Tool(Icons.Delete), (_, _) => DeleteSelected());
             m.Items.Add(new ToolStripSeparator());
         }
         var folder = node == null ? Store.Root : SelectedFolder();
-        m.Items.Add("Новая сессия…", Icons.Tool(Icons.Add), (_, _) => NewSessionRequested?.Invoke(folder));
-        m.Items.Add("Новая папка", Icons.Tool(Icons.NewFolder), (_, _) => NewFolder(folder));
+        m.Items.Add(L.T("Новая сессия…"), Icons.Tool(Icons.Add), (_, _) => NewSessionRequested?.Invoke(folder));
+        m.Items.Add(L.T("Новая папка"), Icons.Tool(Icons.NewFolder), (_, _) => NewFolder(folder));
         if (node?.Tag is FolderNode f && f != Store.Root)
         {
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Подключить все сессии папки", Icons.Tool(Icons.Play), (_, _) => { foreach (var x in f.AllSessions()) ConnectRequested?.Invoke(x, -1); });
-            m.Items.Add("Переименовать\tF2", Icons.Tool(Icons.Rename), (_, _) => node.BeginEdit());
-            m.Items.Add("Удалить папку\tDel", Icons.Tool(Icons.Delete), (_, _) => DeleteSelected());
+            m.Items.Add(L.T("Подключить все сессии папки"), Icons.Tool(Icons.Play), (_, _) => { foreach (var x in f.AllSessions()) ConnectRequested?.Invoke(x, -1); });
+            m.Items.Add(L.T("Переименовать\tF2"), Icons.Tool(Icons.Rename), (_, _) => node.BeginEdit());
+            m.Items.Add(L.T("Удалить папку\tDel"), Icons.Tool(Icons.Delete), (_, _) => DeleteSelected());
         }
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add("Развернуть всё", null, (_, _) => Tree.ExpandAll());
-        m.Items.Add("Свернуть всё", null, (_, _) => { Tree.CollapseAll(); if (Tree.Nodes.Count > 0) Tree.Nodes[0].Expand(); });
+        m.Items.Add(L.T("Развернуть всё"), null, (_, _) => Tree.ExpandAll());
+        m.Items.Add(L.T("Свернуть всё"), null, (_, _) => { Tree.CollapseAll(); if (Tree.Nodes.Count > 0) Tree.Nodes[0].Expand(); });
         Theme.ApplyMenu(m);
         m.Show(Tree, at);
     }
 
     public void NewFolder(FolderNode parent)
     {
-        var f = new FolderNode { Name = "Новая папка" };
+        var f = new FolderNode { Name = L.T("Новая папка") };
         parent.Folders.Add(f);
         parent.Expanded = true;
         Save();
@@ -291,7 +291,7 @@ public class SessionTreePanel : UserControl, IThemed
         var parent = Store.Root.FindParentOf(s) ?? Store.Root;
         var c = s.Clone();
         c.Id = Guid.NewGuid().ToString("N");
-        c.Name = s.Name + " (копия)";
+        c.Name = s.Name + L.T(" (копия)");
         c.LastConnected = null;
         parent.Sessions.Add(c);
         Save();
@@ -304,13 +304,13 @@ public class SessionTreePanel : UserControl, IThemed
         if (n == null || n.Tag == Store.Root) return;
         if (n.Tag is SessionInfo s)
         {
-            if (MessageBox.Show($"Удалить сессию «{s.Name}»?", "Удаление", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (MessageBox.Show(L.F("Удалить сессию «{0}»?", s.Name), L.T("Удаление"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Store.Root.FindParentOf(s)?.Sessions.Remove(s);
         }
         else if (n.Tag is FolderNode f)
         {
             int cnt = f.CountItems();
-            if (MessageBox.Show($"Удалить папку «{f.Name}»{(cnt > 0 ? $" и всё её содержимое ({cnt})" : "")}?", "Удаление", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (MessageBox.Show(L.F("Удалить папку «{0}»{1}?", f.Name, (cnt > 0 ? L.F(" и всё её содержимое ({0})", cnt) : "")), L.T("Удаление"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             Store.Root.FindParentOf(f)?.Folders.Remove(f);
         }
         var next = n.NextNode?.Tag ?? n.PrevNode?.Tag ?? n.Parent?.Tag;

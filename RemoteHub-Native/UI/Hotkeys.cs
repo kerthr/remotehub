@@ -112,7 +112,7 @@ public sealed class HotkeysDialog : Form
 
     public HotkeysDialog()
     {
-        Text = "Горячие клавиши";
+        Text = L.T("Горячие клавиши");
         Font = new Font("Segoe UI", 9f);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
@@ -123,7 +123,7 @@ public sealed class HotkeysDialog : Form
         foreach (var a in Hotkeys.Actions) _work[a.Id] = Hotkeys.ParseList(Hotkeys.Effective(a.Id));
 
         _list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, ShowGroups = true };
-        _list.Columns.Add("Действие", 380); _list.Columns.Add("Сочетание", 280);
+        _list.Columns.Add(L.T("Действие"), 380); _list.Columns.Add(L.T("Сочетание"), 280);
         foreach (var g in Hotkeys.Actions.Select(a => a.Group).Distinct())
         {
             var grp = new ListViewGroup(g, g);
@@ -134,17 +134,17 @@ public sealed class HotkeysDialog : Form
         RefreshRows();
 
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 118, Padding = new Padding(10) };
-        var lbl = new Label { Text = "Новое сочетание:", AutoSize = true, Location = new Point(10, 12) };
-        _capture = new TextBox { Location = new Point(130, 9), Width = 220, ReadOnly = true, PlaceholderText = "выделите действие и нажмите клавиши" };
+        var lbl = new Label { Text = L.T("Новое сочетание:"), AutoSize = true, Location = new Point(10, 12) };
+        _capture = new TextBox { Location = new Point(130, 9), Width = 220, ReadOnly = true, PlaceholderText = L.T("выделите действие и нажмите клавиши") };
         _capture.KeyDown += OnCaptureKey;
         _capture.PreviewKeyDown += (_, e) => e.IsInputKey = true;
-        var add = new Button { Text = "Добавить", Location = new Point(360, 8), Size = new Size(90, 26) };
-        var replace = new Button { Text = "Заменить", Location = new Point(455, 8), Size = new Size(90, 26) };
-        var clear = new Button { Text = "Убрать все", Location = new Point(550, 8), Size = new Size(90, 26) };
-        var def = new Button { Text = "По умолчанию", Location = new Point(130, 40), Size = new Size(110, 26) };
-        var resetAll = new Button { Text = "Сбросить все", Location = new Point(245, 40), Size = new Size(110, 26) };
+        var add = new Button { Text = L.T("Добавить"), Location = new Point(360, 8), Size = new Size(90, 26) };
+        var replace = new Button { Text = L.T("Заменить"), Location = new Point(455, 8), Size = new Size(90, 26) };
+        var clear = new Button { Text = L.T("Убрать все"), Location = new Point(550, 8), Size = new Size(90, 26) };
+        var def = new Button { Text = L.T("По умолчанию"), Location = new Point(130, 40), Size = new Size(110, 26) };
+        var resetAll = new Button { Text = L.T("Сбросить все"), Location = new Point(245, 40), Size = new Size(110, 26) };
         _hint = new Label { AutoSize = true, Location = new Point(10, 74), MaximumSize = new Size(690, 0), ForeColor = Theme.TextDim,
-            Text = "Сочетание действует везде, в том числе в терминале: оно перестаёт доходить до сервера. Поэтому лучше использовать Ctrl+Shift+…, Ctrl+Alt+… или F-клавиши с модификатором." };
+            Text = L.T("Сочетание действует везде, в том числе в терминале: оно перестаёт доходить до сервера. Поэтому лучше использовать Ctrl+Shift+…, Ctrl+Alt+… или F-клавиши с модификатором.") };
         Keys pending = Keys.None;
         _capture.Tag = (Action<Keys>)(k => pending = k);
         add.Click += (_, _) => Assign(pending, false);
@@ -153,14 +153,14 @@ public sealed class HotkeysDialog : Form
         def.Click += (_, _) => { if (Sel is { } a) { _work[a.Id] = Hotkeys.ParseList(a.Default); RefreshRows(); } };
         resetAll.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, "Вернуть все сочетания по умолчанию?", Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, L.T("Вернуть все сочетания по умолчанию?"), Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
             foreach (var a in Hotkeys.Actions) _work[a.Id] = Hotkeys.ParseList(a.Default);
             RefreshRows();
         };
         bottom.Controls.AddRange(new Control[] { lbl, _capture, add, replace, clear, def, resetAll, _hint });
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
+        var cancel = new Button { Text = L.T("Отмена"), DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
         var ok = new Button { Text = "OK", Size = new Size(90, 28) };
         ok.Click += (_, _) => { Save(); DialogResult = DialogResult.OK; };
         buttons.Controls.Add(cancel); buttons.Controls.Add(ok);
@@ -188,23 +188,23 @@ public sealed class HotkeysDialog : Form
     void Assign(Keys k, bool replace)
     {
         var a = Sel;
-        if (a == null) { MessageBox.Show(this, "Выделите действие в списке.", Text); return; }
-        if (k == Keys.None) { MessageBox.Show(this, "Щёлкните в поле «Новое сочетание» и нажмите клавиши.", Text); _capture.Focus(); return; }
+        if (a == null) { MessageBox.Show(this, L.T("Выделите действие в списке."), Text); return; }
+        if (k == Keys.None) { MessageBox.Show(this, L.T("Щёлкните в поле «Новое сочетание» и нажмите клавиши."), Text); _capture.Focus(); return; }
         var mods = k & Keys.Modifiers; var code = k & Keys.KeyCode;
         bool fkey = code is >= Keys.F1 and <= Keys.F24;
         if (mods == Keys.None && !fkey || mods == Keys.Shift && !fkey)
         {
-            MessageBox.Show(this, "Без Ctrl или Alt это сочетание мешало бы обычному вводу текста. Добавьте модификатор.", Text);
+            MessageBox.Show(this, L.T("Без Ctrl или Alt это сочетание мешало бы обычному вводу текста. Добавьте модификатор."), Text);
             return;
         }
         if (mods == Keys.Control && code is >= Keys.A and <= Keys.Z &&
-            MessageBox.Show(this, $"{Hotkeys.Format(k)} используется программами в терминале (например, Ctrl+C, Ctrl+R в bash). Всё равно назначить?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            MessageBox.Show(this, L.F("{0} используется программами в терминале (например, Ctrl+C, Ctrl+R в bash). Всё равно назначить?", Hotkeys.Format(k)), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             return;
         var other = _work.FirstOrDefault(kv => kv.Key != a.Id && kv.Value.Contains(k));
         if (other.Key != null)
         {
             var oa = Hotkeys.Actions.First(x => x.Id == other.Key);
-            if (MessageBox.Show(this, $"{Hotkeys.Format(k)} уже назначено: «{oa.Title}». Переназначить?", Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, L.F("{0} уже назначено: «{1}». Переназначить?", Hotkeys.Format(k), oa.Title), Text, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
             other.Value.Remove(k);
         }
         if (replace) _work[a.Id].Clear();

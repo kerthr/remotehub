@@ -30,8 +30,8 @@ public class FilePane : UserControl, IThemed
     {
         Remote = remote; _lister = lister;
         List = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, AllowDrop = true, BorderStyle = BorderStyle.None, LabelEdit = true };
-        List.Columns.Add("Имя", 240); List.Columns.Add("Размер", 80, HorizontalAlignment.Right); List.Columns.Add("Изменён", 125); List.Columns.Add(remote ? "Права" : "Тип", 85);
-        if (remote) List.Columns.Add("Владелец", 70);
+        List.Columns.Add(L.T("Имя"), 240); List.Columns.Add(L.T("Размер"), 80, HorizontalAlignment.Right); List.Columns.Add(L.T("Изменён"), 125); List.Columns.Add(remote ? L.T("Права") : L.T("Тип"), 85);
+        if (remote) List.Columns.Add(L.T("Владелец"), 70);
         List.SmallImageList = new ImageList { ImageSize = new Size(16, 16), ColorDepth = ColorDepth.Depth32Bit };
         List.SmallImageList.Images.Add("dir", Icons.FolderIcon());
         List.SmallImageList.Images.Add("file", Icons.Glyph(Icons.Page, Color.Gray));
@@ -68,13 +68,13 @@ public class FilePane : UserControl, IThemed
         _path = new ToolStripTextBox { AutoSize = false, Width = 300 };
         _path.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await Navigate(_path.Text); } };
         _bar.Items.Add(_caption);
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Up), async (_, _) => await Up()) { ToolTipText = "Вверх (Backspace)" });
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Home), async (_, _) => await Navigate(HomePath)) { ToolTipText = "Домой" });
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Refresh), async (_, _) => await Refresh()) { ToolTipText = "Обновить (F5)" });
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.NewFolder), async (_, _) => await NewFolder()) { ToolTipText = "Новая папка (F7)" });
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Delete), async (_, _) => await DeleteSelected()) { ToolTipText = "Удалить (Del)" });
-        _bar.Items.Add(new ToolStripButton(remote ? "Скачать" : "Загрузить", Icons.Tool(remote ? Icons.Download : Icons.Upload), (_, _) => TransferRequested?.Invoke())
-        { ToolTipText = remote ? "Скачать выделенное в левую панель (F5 в другой панели)" : "Загрузить выделенное на сервер", DisplayStyle = ToolStripItemDisplayStyle.ImageAndText });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Up), async (_, _) => await Up()) { ToolTipText = L.T("Вверх (Backspace)") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Home), async (_, _) => await Navigate(HomePath)) { ToolTipText = L.T("Домой") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Refresh), async (_, _) => await Refresh()) { ToolTipText = L.T("Обновить (F5)") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.NewFolder), async (_, _) => await NewFolder()) { ToolTipText = L.T("Новая папка (F7)") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Delete), async (_, _) => await DeleteSelected()) { ToolTipText = L.T("Удалить (Del)") });
+        _bar.Items.Add(new ToolStripButton(remote ? L.T("Скачать") : L.T("Загрузить"), Icons.Tool(remote ? Icons.Download : Icons.Upload), (_, _) => TransferRequested?.Invoke())
+        { ToolTipText = remote ? L.T("Скачать выделенное в левую панель (F5 в другой панели)") : L.T("Загрузить выделенное на сервер"), DisplayStyle = ToolStripItemDisplayStyle.ImageAndText });
         _pathBar = new ToolStrip { Dock = DockStyle.Top, GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(2, 0, 2, 2) };
         _pathBar.Items.Add(_path);
         _pathBar.Resize += (_, _) => FitPath();
@@ -97,10 +97,10 @@ public class FilePane : UserControl, IThemed
         {
             var items = await _lister(path);
             _items = items; CurrentPath = path;
-            _path.Text = path.Length == 0 ? "Этот компьютер" : path;
+            _path.Text = path.Length == 0 ? L.T("Этот компьютер") : path;
             Fill();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, L.T("Ошибка"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 
     public new Task Refresh() => Navigate(CurrentPath);
@@ -118,7 +118,7 @@ public class FilePane : UserControl, IThemed
             var li = new ListViewItem(i.Name, i.IsDir ? (i.Perms == "drive" ? "drive" : "dir") : "file") { Tag = i };
             li.SubItems.Add(i.IsDir ? "" : SshMonitor.Fmt(i.Size));
             li.SubItems.Add(i.Modified == default ? "" : i.Modified.ToString("dd.MM.yyyy HH:mm"));
-            li.SubItems.Add(i.Perms == "drive" ? "Диск" : i.Perms);
+            li.SubItems.Add(i.Perms == "drive" ? L.T("Диск") : i.Perms);
             if (Remote) li.SubItems.Add(i.Owner);
             List.Items.Add(li);
         }
@@ -152,7 +152,7 @@ public class FilePane : UserControl, IThemed
     async Task NewFolder()
     {
         if (MkdirAction == null || (!Remote && CurrentPath.Length == 0)) return;
-        var name = Dialogs.Input("Новая папка", "Имя папки:");
+        var name = Dialogs.Input(L.T("Новая папка"), L.T("Имя папки:"));
         if (string.IsNullOrWhiteSpace(name)) return;
         await MkdirAction(Remote ? RPath.Combine(CurrentPath, name) : Path.Combine(CurrentPath, name));
         await Refresh();
@@ -162,7 +162,7 @@ public class FilePane : UserControl, IThemed
     {
         var sel = Selected();
         if (sel.Count == 0 || DeleteAction == null) return;
-        if (MessageBox.Show($"Удалить {(sel.Count == 1 ? "«" + sel[0].Name + "»" : sel.Count + " объектов")}?", "Удаление", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        if (MessageBox.Show(L.F("Удалить {0}?", (sel.Count == 1 ? "«" + sel[0].Name + "»" : sel.Count + L.T(" объектов"))), L.T("Удаление"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         foreach (var s in sel) await DeleteAction(s.FullPath);
         await Refresh();
     }
@@ -209,8 +209,8 @@ public class FileBrowserView : SessionView, IThemed
 
     public FileBrowserView(SessionInfo info) : base(info)
     {
-        _local = new FilePane(false, "Локально", p => Task.Run(() => ListLocal(p))) { Dock = DockStyle.Fill, HomePath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
-        _remote = new FilePane(true, "Сервер", p => RunFs(() => _fs.List(p))) { Dock = DockStyle.Fill };
+        _local = new FilePane(false, L.T("Локально"), p => Task.Run(() => ListLocal(p))) { Dock = DockStyle.Fill, HomePath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
+        _remote = new FilePane(true, L.T("Сервер"), p => RunFs(() => _fs.List(p))) { Dock = DockStyle.Fill };
 
         _split = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 5 };
         _split.Panel1.Controls.Add(_local);
@@ -219,15 +219,15 @@ public class FileBrowserView : SessionView, IThemed
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 110 };
         var pp = new Panel { Dock = DockStyle.Top, Height = 26, Padding = new Padding(4, 3, 4, 3) };
         _progress = new ProgressBar { Dock = DockStyle.Right, Width = 260, Height = 18 };
-        _progressLabel = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Text = "Готово" };
-        var cancelBtn = new Button { Text = "Отмена", Dock = DockStyle.Right, Width = 70 };
-        cancelBtn.Click += (_, _) => { _cancel.Cancel(); Log("Отмена передачи…"); };
+        _progressLabel = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Text = L.T("Готово") };
+        var cancelBtn = new Button { Text = L.T("Отмена"), Dock = DockStyle.Right, Width = 70 };
+        cancelBtn.Click += (_, _) => { _cancel.Cancel(); Log(L.T("Отмена передачи…")); };
         pp.Controls.Add(_progressLabel); pp.Controls.Add(_progress); pp.Controls.Add(cancelBtn);
         _log = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 8.5f) };
         bottom.Controls.Add(_log); bottom.Controls.Add(pp);
 
         _overlay = new Panel { Dock = DockStyle.Fill };
-        _overlayText = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 11f), Text = "Не подключено. Двойной щелчок — подключить." };
+        _overlayText = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 11f), Text = L.T("Не подключено. Двойной щелчок — подключить.") };
         _overlayText.DoubleClick += (_, _) => Connect();
         _overlay.Controls.Add(_overlayText);
 
@@ -261,17 +261,17 @@ public class FileBrowserView : SessionView, IThemed
         _local.ItemsDropped += (items, _) => DownloadItems(items);
         _local.BuildMenu = m =>
         {
-            m.Items.Add("Загрузить на сервер", Icons.Tool(Icons.Upload), (_, _) => UploadItems(_local.Selected().Select(i => i.FullPath).ToArray()));
-            m.Items.Add("Открыть", null, (_, _) => { foreach (var i in _local.Selected().Where(i => !i.IsDir)) Process.Start(new ProcessStartInfo(i.FullPath) { UseShellExecute = true }); });
-            m.Items.Add("Показать в проводнике", null, (_, _) => Process.Start("explorer.exe", _local.CurrentPath.Length > 0 ? $"\"{_local.CurrentPath}\"" : ""));
+            m.Items.Add(L.T("Загрузить на сервер"), Icons.Tool(Icons.Upload), (_, _) => UploadItems(_local.Selected().Select(i => i.FullPath).ToArray()));
+            m.Items.Add(L.T("Открыть"), null, (_, _) => { foreach (var i in _local.Selected().Where(i => !i.IsDir)) Process.Start(new ProcessStartInfo(i.FullPath) { UseShellExecute = true }); });
+            m.Items.Add(L.T("Показать в проводнике"), null, (_, _) => Process.Start("explorer.exe", _local.CurrentPath.Length > 0 ? $"\"{_local.CurrentPath}\"" : ""));
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Переименовать\tF2", Icons.Tool(Icons.Rename), (_, _) => { if (_local.List.SelectedItems.Count > 0) _local.List.SelectedItems[0].BeginEdit(); });
-            m.Items.Add("Удалить\tDel", Icons.Tool(Icons.Delete), async (_, _) => await _local.DeleteSelected());
-            m.Items.Add("Обновить", Icons.Tool(Icons.Refresh), async (_, _) => await _local.Refresh());
+            m.Items.Add(L.T("Переименовать\tF2"), Icons.Tool(Icons.Rename), (_, _) => { if (_local.List.SelectedItems.Count > 0) _local.List.SelectedItems[0].BeginEdit(); });
+            m.Items.Add(L.T("Удалить\tDel"), Icons.Tool(Icons.Delete), async (_, _) => await _local.DeleteSelected());
+            m.Items.Add(L.T("Обновить"), Icons.Tool(Icons.Refresh), async (_, _) => await _local.Refresh());
         };
 
         _remote.MkdirAction = p => RunFs(() => { _fs.Mkdir(p); return true; });
-        _remote.DeleteAction = p => RunFs(() => { _fs.Delete(_remote.FindItem(p.Split('/').Last()) ?? new FsItem { FullPath = p }); Log("Удалено: " + p); return true; });
+        _remote.DeleteAction = p => RunFs(() => { _fs.Delete(_remote.FindItem(p.Split('/').Last()) ?? new FsItem { FullPath = p }); Log(L.T("Удалено: ") + p); return true; });
         _remote.RenameAction = (it, n) => RunFs(() => { _fs.Rename(it.FullPath, RPath.Combine(RPath.Parent(it.FullPath), n)); return true; });
         _remote.ItemOpened += EditRemote;
         _remote.TransferRequested += () => DownloadItems(_remote.Selected());
@@ -279,14 +279,14 @@ public class FileBrowserView : SessionView, IThemed
         _remote.FilesDroppedFromExplorer += UploadItems;
         _remote.BuildMenu = m =>
         {
-            m.Items.Add("Скачать", Icons.Tool(Icons.Download), (_, _) => DownloadItems(_remote.Selected()));
-            m.Items.Add("Открыть / редактировать", Icons.Tool(Icons.Edit), (_, _) => { foreach (var i in _remote.Selected().Where(i => !i.IsDir)) EditRemote(i); });
+            m.Items.Add(L.T("Скачать"), Icons.Tool(Icons.Download), (_, _) => DownloadItems(_remote.Selected()));
+            m.Items.Add(L.T("Открыть / редактировать"), Icons.Tool(Icons.Edit), (_, _) => { foreach (var i in _remote.Selected().Where(i => !i.IsDir)) EditRemote(i); });
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Переименовать\tF2", Icons.Tool(Icons.Rename), (_, _) => { if (_remote.List.SelectedItems.Count > 0) _remote.List.SelectedItems[0].BeginEdit(); });
-            m.Items.Add("Права доступа (chmod)…", Icons.Tool(Icons.Lock), async (_, _) => await Chmod());
-            m.Items.Add("Копировать путь", Icons.Tool(Icons.Copy), (_, _) => { var s = _remote.Selected(); Clipboard.SetText(s.Count > 0 ? string.Join("\n", s.Select(i => i.FullPath)) : _remote.CurrentPath); });
-            m.Items.Add("Удалить\tDel", Icons.Tool(Icons.Delete), async (_, _) => await _remote.DeleteSelected());
-            m.Items.Add("Обновить\tF5", Icons.Tool(Icons.Refresh), async (_, _) => await _remote.Refresh());
+            m.Items.Add(L.T("Переименовать\tF2"), Icons.Tool(Icons.Rename), (_, _) => { if (_remote.List.SelectedItems.Count > 0) _remote.List.SelectedItems[0].BeginEdit(); });
+            m.Items.Add(L.T("Права доступа (chmod)…"), Icons.Tool(Icons.Lock), async (_, _) => await Chmod());
+            m.Items.Add(L.T("Копировать путь"), Icons.Tool(Icons.Copy), (_, _) => { var s = _remote.Selected(); Clipboard.SetText(s.Count > 0 ? string.Join("\n", s.Select(i => i.FullPath)) : _remote.CurrentPath); });
+            m.Items.Add(L.T("Удалить\tDel"), Icons.Tool(Icons.Delete), async (_, _) => await _remote.DeleteSelected());
+            m.Items.Add(L.T("Обновить\tF5"), Icons.Tool(Icons.Refresh), async (_, _) => await _remote.Refresh());
         };
     }
 
@@ -300,7 +300,7 @@ public class FileBrowserView : SessionView, IThemed
         var di = new DirectoryInfo(path);
         var list = new List<FsItem>();
         foreach (var d in di.EnumerateDirectories())
-            if ((d.Attributes & FileAttributes.Hidden) == 0) list.Add(new FsItem { Name = d.Name, FullPath = d.FullName, IsDir = true, Modified = d.LastWriteTime, Perms = "Папка" });
+            if ((d.Attributes & FileAttributes.Hidden) == 0) list.Add(new FsItem { Name = d.Name, FullPath = d.FullName, IsDir = true, Modified = d.LastWriteTime, Perms = L.T("Папка") });
         foreach (var f in di.EnumerateFiles())
             if ((f.Attributes & FileAttributes.Hidden) == 0) list.Add(new FsItem { Name = f.Name, FullPath = f.FullName, Size = f.Length, Modified = f.LastWriteTime, Perms = f.Extension.TrimStart('.').ToUpperInvariant() });
         return list;
@@ -313,7 +313,7 @@ public class FileBrowserView : SessionView, IThemed
         {
             try
             {
-                if (_fs == null || !_fs.IsConnected) throw new Exception("Нет соединения");
+                if (_fs == null || !_fs.IsConnected) throw new Exception(L.T("Нет соединения"));
                 tcs.SetResult(fn());
             }
             catch (Exception ex) { tcs.SetException(ex); }
@@ -342,7 +342,7 @@ public class FileBrowserView : SessionView, IThemed
         }
 
         SetState(ConnState.Connecting);
-        _overlayText.Text = $"Подключение к {s.Host}:{s.Port}…";
+        _overlayText.Text = L.F("Подключение к {0}:{1}…", s.Host, s.Port);
         _overlay.Visible = true; _overlay.BringToFront();
         IRemoteFs fs = s.Protocol == Protocol.FTP ? new FtpFs(s) : new SftpFs(s);
         var tcs = new TaskCompletionSource();
@@ -352,11 +352,11 @@ public class FileBrowserView : SessionView, IThemed
         {
             fs.Dispose();
             SetState(ConnState.Disconnected);
-            _overlayText.Text = "Ошибка: " + SshAuth.FriendlyError(ex) + "\n\nДвойной щелчок — переподключить.";
+            _overlayText.Text = L.T("Ошибка: ") + SshAuth.FriendlyError(ex) + L.T("\n\nДвойной щелчок — переподключить.");
             if (ex is Renci.SshNet.Common.SshAuthenticationException || ex is FluentFTP.Exceptions.FtpAuthenticationException)
             {
                 s.RuntimePassword = null;
-                _authError = "Сервер отклонил вход: неверное имя пользователя или пароль.";
+                _authError = L.T("Сервер отклонил вход: неверное имя пользователя или пароль.");
                 BeginInvoke(Connect);
             }
             return;
@@ -367,7 +367,7 @@ public class FileBrowserView : SessionView, IThemed
         s.LastConnected = DateTime.Now;
         Status.Ip = TerminalView.ResolveIp(s.Host);
         Status.Protocol = fs.Describe;
-        Log($"Подключено к {s.Host} ({fs.Describe})");
+        Log(L.F("Подключено к {0} ({1})", s.Host, fs.Describe));
         _remote.HomePath = fs.Home;
         if (_local.CurrentPath.Length == 0) await _local.Navigate(_local.HomePath);
         await _remote.Navigate(string.IsNullOrWhiteSpace(s.RemoteStartPath) ? fs.Home : s.RemoteStartPath);
@@ -377,7 +377,7 @@ public class FileBrowserView : SessionView, IThemed
 
     void UpdateStatus()
     {
-        Status.Extra = "Путь: " + _remote.CurrentPath;
+        Status.Extra = L.T("Путь: ") + _remote.CurrentPath;
         NotifyStatus();
     }
 
@@ -390,7 +390,7 @@ public class FileBrowserView : SessionView, IThemed
         if (State is ConnState.Connected or ConnState.Connecting)
         {
             SetState(ConnState.Disconnected);
-            _overlayText.Text = "Отключено. Двойной щелчок — переподключить.";
+            _overlayText.Text = L.T("Отключено. Двойной щелчок — переподключить.");
             _overlay.Visible = true; _overlay.BringToFront();
         }
     }
@@ -401,7 +401,7 @@ public class FileBrowserView : SessionView, IThemed
     {
         int pct = total > 0 ? (int)Math.Min(100, done * 100 / total) : 0;
         _progress.Value = pct;
-        var speed = sw.Elapsed.TotalSeconds > 0.2 ? SshMonitor.Fmt((long)(done / sw.Elapsed.TotalSeconds)) + "/с" : "";
+        var speed = sw.Elapsed.TotalSeconds > 0.2 ? SshMonitor.Fmt((long)(done / sw.Elapsed.TotalSeconds)) + L.T("/с") : "";
         _progressLabel.Text = $"{name}  {SshMonitor.Fmt(done)} / {SshMonitor.Fmt(total)}  {speed}";
     });
 
@@ -416,10 +416,10 @@ public class FileBrowserView : SessionView, IThemed
         _queue.Add(() =>
         {
             int n = 0;
-            try { foreach (var p in localPaths) n += UploadOne(p, target, ct); Log($"Загружено файлов: {n}"); }
-            catch (OperationCanceledException) { Log("Передача отменена"); }
-            catch (Exception ex) { Log("Ошибка загрузки: " + ex.Message); }
-            Done("Готово");
+            try { foreach (var p in localPaths) n += UploadOne(p, target, ct); Log(L.F("Загружено файлов: {0}", n)); }
+            catch (OperationCanceledException) { Log(L.T("Передача отменена")); }
+            catch (Exception ex) { Log(L.T("Ошибка загрузки: ") + ex.Message); }
+            Done(L.T("Готово"));
             UI(async () => { await _remote.Refresh(); UpdateStatus(); });
         });
     }
@@ -440,7 +440,7 @@ public class FileBrowserView : SessionView, IThemed
         var sw = Stopwatch.StartNew();
         using (var fs = new CancellableStream(File.OpenRead(local), ct))
             _fs.Upload(fs, rp, done => Progress("↑ " + name, done, len, sw));
-        Log($"↑ {name} ({SshMonitor.Fmt(len)}) за {sw.Elapsed.TotalSeconds:0.0} с");
+        Log(L.F("↑ {0} ({1}) за {2:0.0} с", name, SshMonitor.Fmt(len), sw.Elapsed.TotalSeconds));
         return 1;
     }
 
@@ -448,16 +448,16 @@ public class FileBrowserView : SessionView, IThemed
     {
         if (_fs == null || items.Count == 0) return;
         var target = _local.CurrentPath;
-        if (string.IsNullOrEmpty(target)) { MessageBox.Show("Выберите локальную папку в левой панели."); return; }
+        if (string.IsNullOrEmpty(target)) { MessageBox.Show(L.T("Выберите локальную папку в левой панели.")); return; }
         _cancel = new CancellationTokenSource();
         var ct = _cancel.Token;
         _queue.Add(() =>
         {
             int n = 0;
-            try { foreach (var i in items) n += DownloadOne(i, target, ct, 0); Log($"Скачано файлов: {n}"); }
-            catch (OperationCanceledException) { Log("Передача отменена"); }
-            catch (Exception ex) { Log("Ошибка скачивания: " + ex.Message); }
-            Done("Готово");
+            try { foreach (var i in items) n += DownloadOne(i, target, ct, 0); Log(L.F("Скачано файлов: {0}", n)); }
+            catch (OperationCanceledException) { Log(L.T("Передача отменена")); }
+            catch (Exception ex) { Log(L.T("Ошибка скачивания: ") + ex.Message); }
+            Done(L.T("Готово"));
             UI(async () => await _local.Refresh());
         });
     }
@@ -467,12 +467,12 @@ public class FileBrowserView : SessionView, IThemed
         ct.ThrowIfCancellationRequested();
         var lp = Path.Combine(localDir, SafeName(item.Name));
         // never write outside the folder chosen in the left panel, whatever names the server sends
-        if (!IsInside(lp, localDir)) { Log($"Пропущено (недопустимое имя): {item.Name}"); return 0; }
+        if (!IsInside(lp, localDir)) { Log(L.F("Пропущено (недопустимое имя): {0}", item.Name)); return 0; }
         if (item.IsDir)
         {
             // a link to a parent folder would recurse forever and fill the disk
-            if (depth > 0 && item.IsLink) { Log($"Пропущена ссылка на папку: {item.FullPath}"); return 0; }
-            if (depth > 64) { Log($"Слишком глубокая вложенность, пропущено: {item.FullPath}"); return 0; }
+            if (depth > 0 && item.IsLink) { Log(L.F("Пропущена ссылка на папку: {0}", item.FullPath)); return 0; }
+            if (depth > 64) { Log(L.F("Слишком глубокая вложенность, пропущено: {0}", item.FullPath)); return 0; }
             Directory.CreateDirectory(lp);
             int n = 0;
             foreach (var ch in _fs.List(item.FullPath)) n += DownloadOne(ch, lp, ct, depth + 1);
@@ -481,7 +481,7 @@ public class FileBrowserView : SessionView, IThemed
         var sw = Stopwatch.StartNew();
         using (var fs = new CancellableStream(File.Create(lp), ct))
             _fs.Download(item.FullPath, fs, done => Progress("↓ " + item.Name, done, item.Size, sw));
-        Log($"↓ {item.Name} ({SshMonitor.Fmt(item.Size)}) за {sw.Elapsed.TotalSeconds:0.0} с");
+        Log(L.F("↓ {0} ({1}) за {2:0.0} с", item.Name, SshMonitor.Fmt(item.Size), sw.Elapsed.TotalSeconds));
         return 1;
     }
 
@@ -564,14 +564,14 @@ public class FileBrowserView : SessionView, IThemed
             {
                 var sw = Stopwatch.StartNew();
                 using (var fs = File.Create(lp)) _fs.Download(item.FullPath, fs, d => Progress("↓ " + item.Name, d, item.Size, sw));
-                Done("Готово");
+                Done(L.T("Готово"));
                 UI(() =>
                 {
                     // the server picks the name: a ".exe" / ".lnk" / ".hta" … would run on this PC, not open
-                    bool asText = IsDangerous(lp) && !Dialogs.Confirm("Открыть файл",
-                        $"«{item.Name}» — исполняемый файл (программа, скрипт или ярлык).\n" +
-                        "Если его запустить, он выполнится на ЭТОМ компьютере с вашими правами.\n\nЗапустить? («Нет» — открыть как текст в Блокноте)",
-                        "Запустить", "Нет", defaultNo: true);
+                    bool asText = IsDangerous(lp) && !Dialogs.Confirm(L.T("Открыть файл"),
+                        L.F("«{0}» — исполняемый файл (программа, скрипт или ярлык).\n", item.Name) +
+                        L.T("Если его запустить, он выполнится на ЭТОМ компьютере с вашими правами.\n\nЗапустить? («Нет» — открыть как текст в Блокноте)"),
+                        L.T("Запустить"), L.T("Нет"), defaultNo: true);
                     if (asText) Process.Start("notepad.exe", $"\"{lp}\"");
                     else
                     {
@@ -591,16 +591,16 @@ public class FileBrowserView : SessionView, IThemed
                             {
                                 using var fs = new FileStream(lp, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                                 _fs?.Upload(fs, item.FullPath, _ => { });
-                                Log($"Изменения сохранены на сервер: {item.FullPath}");
+                                Log(L.F("Изменения сохранены на сервер: {0}", item.FullPath));
                             }
-                            catch (Exception ex) { Log("Не удалось сохранить на сервер: " + ex.Message); }
+                            catch (Exception ex) { Log(L.T("Не удалось сохранить на сервер: ") + ex.Message); }
                         });
                     };
                     _watchers.Add(w);
-                    Log($"Открыт для редактирования: {item.FullPath} (сохранение загрузит файл обратно)");
+                    Log(L.F("Открыт для редактирования: {0} (сохранение загрузит файл обратно)", item.FullPath));
                 });
             }
-            catch (Exception ex) { Log("Ошибка: " + ex.Message); Done("Ошибка"); }
+            catch (Exception ex) { Log(L.T("Ошибка: ") + ex.Message); Done(L.T("Ошибка")); }
         });
     }
 
@@ -609,7 +609,7 @@ public class FileBrowserView : SessionView, IThemed
         var sel = _remote.Selected();
         if (sel.Count == 0) return;
         var cur = PermsToOctal(sel[0].Perms);
-        var v = Dialogs.Input("Права доступа", $"Восьмеричные права для {(sel.Count == 1 ? sel[0].Name : sel.Count + " объектов")} (например 755):", false, cur);
+        var v = Dialogs.Input(L.T("Права доступа"), L.F("Восьмеричные права для {0} (например 755):", (sel.Count == 1 ? sel[0].Name : sel.Count + L.T(" объектов"))), false, cur);
         if (v == null) return;
         try
         {

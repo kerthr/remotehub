@@ -14,7 +14,7 @@ public sealed class VaultPickerForm : Form
     VaultPickerForm(string initialFilter, SessionInfo session = null)
     {
         _session = session;
-        Text = "Bitwarden — выбор записи";
+        Text = global::RemoteHub.L.T("Bitwarden — выбор записи");
         Font = new Font("Segoe UI", 9f);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
@@ -23,23 +23,23 @@ public sealed class VaultPickerForm : Form
         MinimumSize = new Size(480, 300);
 
         var top = new Panel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(8, 6, 8, 4) };
-        _search = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Поиск: имя, логин, адрес…", Text = initialFilter ?? "" };
-        var refresh = new Button { Text = "Обновить", Dock = DockStyle.Right, Width = 90 };
+        _search = new TextBox { Dock = DockStyle.Fill, PlaceholderText = global::RemoteHub.L.T("Поиск: имя, логин, адрес…"), Text = initialFilter ?? "" };
+        var refresh = new Button { Text = global::RemoteHub.L.T("Обновить"), Dock = DockStyle.Right, Width = 90 };
         refresh.Click += (_, _) => Load_(true);
-        var tagsHelp = new Button { Text = "Теги…", Dock = DockStyle.Right, Width = 70 };
+        var tagsHelp = new Button { Text = global::RemoteHub.L.T("Теги…"), Dock = DockStyle.Right, Width = 70 };
         tagsHelp.Click += (_, _) => TagsHelpForm.Show(this, _session);
         top.Controls.Add(_search); top.Controls.Add(tagsHelp); top.Controls.Add(refresh);
 
         _list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false };
-        _list.Columns.Add("Название", 200); _list.Columns.Add("Логин", 140); _list.Columns.Add("Адрес", 200); _list.Columns.Add("Тип", 70);
+        _list.Columns.Add(global::RemoteHub.L.T("Название"), 200); _list.Columns.Add(global::RemoteHub.L.T("Логин"), 140); _list.Columns.Add(global::RemoteHub.L.T("Адрес"), 200); _list.Columns.Add(global::RemoteHub.L.T("Тип"), 70);
         _list.SmallImageList = new ImageList { ImageSize = new Size(16, 16), ColorDepth = ColorDepth.Depth32Bit };
         _list.SmallImageList.Images.Add("login", Icons.Glyph(Icons.People, Color.FromArgb(23, 93, 220)));
         _list.SmallImageList.Images.Add("key", Icons.Glyph(Icons.Lock, Color.FromArgb(46, 160, 67)));
         _list.DoubleClick += (_, _) => Accept();
 
         var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
-        var ok = new Button { Text = "Выбрать", Size = new Size(90, 28) };
+        var cancel = new Button { Text = global::RemoteHub.L.T("Отмена"), DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
+        var ok = new Button { Text = global::RemoteHub.L.T("Выбрать"), Size = new Size(90, 28) };
         ok.Click += (_, _) => Accept();
         bottom.Controls.Add(cancel); bottom.Controls.Add(ok);
         CancelButton = cancel;
@@ -88,7 +88,7 @@ public sealed class VaultPickerForm : Form
             if (i.Tagged) li.Font = new Font(_list.Font, FontStyle.Bold);
             li.SubItems.Add(i.User ?? "");
             li.SubItems.Add(i.IsSshKey ? (i.Fingerprint ?? "") : string.Join(", ", i.Uris));
-            li.SubItems.Add(i.IsSshKey ? "SSH-ключ" : "Логин");
+            li.SubItems.Add(i.IsSshKey ? global::RemoteHub.L.T("SSH-ключ") : global::RemoteHub.L.T("Логин"));
             _list.Items.Add(li);
         }
         _list.EndUpdate();
@@ -135,7 +135,7 @@ public sealed class BitwardenLoginForm : Form
     BitwardenLoginForm((string status, string email, string server) st, string current, Action<string> openConsole)
     {
         _st = st; _openConsole = openConsole;
-        Text = "Вход в Bitwarden";
+        Text = global::RemoteHub.L.T("Вход в Bitwarden");
         Font = new Font("Segoe UI", 9f);
         AutoScaleMode = AutoScaleMode.Dpi;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -147,18 +147,18 @@ public sealed class BitwardenLoginForm : Form
         Control Add(Control c, int x = 16, int w = 0) { c.Location = new Point(x, y); if (w > 0) c.Width = w; Controls.Add(c); return c; }
         void Next(int dy = 26) => y += dy;
 
-        _status = (Label)Add(new Label { AutoSize = true, MaximumSize = new Size(470, 0), Text = st.status == "unauthenticated" ? "Вход в Bitwarden CLI не выполнен." : $"Сейчас: {st.email} на {(string.IsNullOrEmpty(st.server) ? "bitwarden.com" : st.server)} ({(st.status == "unlocked" ? "разблокировано" : "заблокировано")})." });
+        _status = (Label)Add(new Label { AutoSize = true, MaximumSize = new Size(470, 0), Text = st.status == "unauthenticated" ? global::RemoteHub.L.T("Вход в Bitwarden CLI не выполнен.") : global::RemoteHub.L.F("Сейчас: {0} на {1} ({2}).", st.email, (string.IsNullOrEmpty(st.server) ? "bitwarden.com" : st.server), (st.status == "unlocked" ? global::RemoteHub.L.T("разблокировано") : global::RemoteHub.L.T("заблокировано"))) });
         Next(28);
-        Add(new Label { Text = "Сервер", AutoSize = true, Font = new Font(Font, FontStyle.Bold) }); Next(22);
+        Add(new Label { Text = global::RemoteHub.L.T("Сервер"), AutoSize = true, Font = new Font(Font, FontStyle.Bold) }); Next(22);
         _us = (RadioButton)Add(new RadioButton { Text = "Bitwarden Cloud (bitwarden.com)", AutoSize = true }); Next(22);
         _eu = (RadioButton)Add(new RadioButton { Text = "Bitwarden Cloud EU (bitwarden.eu)", AutoSize = true }); Next(22);
-        _own = (RadioButton)Add(new RadioButton { Text = "Свой сервер (self-hosted / Vaultwarden):", AutoSize = true }); Next(24);
+        _own = (RadioButton)Add(new RadioButton { Text = global::RemoteHub.L.T("Свой сервер (self-hosted / Vaultwarden):"), AutoSize = true }); Next(24);
         _url = (TextBox)Add(new TextBox { PlaceholderText = "https://vault.example.ru" }, 34, 450); Next(36);
 
-        Add(new Label { Text = "Способ входа", AutoSize = true, Font = new Font(Font, FontStyle.Bold) }); Next(22);
+        Add(new Label { Text = global::RemoteHub.L.T("Способ входа"), AutoSize = true, Font = new Font(Font, FontStyle.Bold) }); Next(22);
         var modeBox = new Panel { Location = new Point(16, y), Size = new Size(470, 24) };
-        _byPass = new RadioButton { Text = "E-mail и мастер-пароль", AutoSize = true, Location = new Point(0, 0), Checked = true };
-        _byKey = new RadioButton { Text = "API-ключ (без 2FA)", AutoSize = true, Location = new Point(220, 0) };
+        _byPass = new RadioButton { Text = global::RemoteHub.L.T("E-mail и мастер-пароль"), AutoSize = true, Location = new Point(0, 0), Checked = true };
+        _byKey = new RadioButton { Text = global::RemoteHub.L.T("API-ключ (без 2FA)"), AutoSize = true, Location = new Point(220, 0) };
         modeBox.Controls.Add(_byPass); modeBox.Controls.Add(_byKey);
         Controls.Add(modeBox); Next(30);
 
@@ -167,15 +167,15 @@ public sealed class BitwardenLoginForm : Form
         Label L(Panel p, string t, int py) { var l = new Label { Text = t, AutoSize = true, Location = new Point(0, py + 3) }; p.Controls.Add(l); return l; }
         L(_passPanel, "E-mail:", 0);
         _email = new TextBox { Location = new Point(130, 0), Width = 340, Text = st.email ?? "" };
-        L(_passPanel, "Мастер-пароль:", 30);
+        L(_passPanel, global::RemoteHub.L.T("Мастер-пароль:"), 30);
         _pass = new TextBox { Location = new Point(130, 30), Width = 340, UseSystemPasswordChar = true };
-        L(_passPanel, "Двухэтапный вход:", 62);
+        L(_passPanel, global::RemoteHub.L.T("Двухэтапный вход:"), 62);
         _method = new ComboBox { Location = new Point(130, 60), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList };
-        _method.Items.AddRange(new object[] { "Нет", "Приложение-аутентификатор (TOTP)", "Код на e-mail", "YubiKey (OTP)" });
+        _method.Items.AddRange(new object[] { global::RemoteHub.L.T("Нет"), global::RemoteHub.L.T("Приложение-аутентификатор (TOTP)"), global::RemoteHub.L.T("Код на e-mail"), "YubiKey (OTP)" });
         _method.SelectedIndex = 0;
-        L(_passPanel, "Код:", 94);
+        L(_passPanel, global::RemoteHub.L.T("Код:"), 94);
         _code = new TextBox { Location = new Point(130, 92), Width = 160, Enabled = false };
-        _sendCode = new Button { Text = "Отправить код на e-mail", Location = new Point(300, 91), Width = 170, Height = 25, Visible = false };
+        _sendCode = new Button { Text = global::RemoteHub.L.T("Отправить код на e-mail"), Location = new Point(300, 91), Width = 170, Height = 25, Visible = false };
         _sendCode.Click += (_, _) => SendEmailCode();
         _method.SelectedIndexChanged += (_, _) => { _code.Enabled = _method.SelectedIndex > 0; _sendCode.Visible = _method.SelectedIndex == 2; };
         _passPanel.Controls.AddRange(new Control[] { _email, _pass, _method, _code, _sendCode });
@@ -187,9 +187,9 @@ public sealed class BitwardenLoginForm : Form
         _clientId = new TextBox { Location = new Point(130, 0), Width = 340, PlaceholderText = "user.xxxxxxxx-…" };
         L(_keyPanel, "client_secret:", 30);
         _secret = new TextBox { Location = new Point(130, 30), Width = 340, UseSystemPasswordChar = true };
-        L(_keyPanel, "Мастер-пароль:", 60);
+        L(_keyPanel, global::RemoteHub.L.T("Мастер-пароль:"), 60);
         _pass2 = new TextBox { Location = new Point(130, 60), Width = 340, UseSystemPasswordChar = true };
-        var hint = new Label { Text = "API-ключ: веб-хранилище → Настройки → Безопасность → Ключи → «Посмотреть API-ключ». Мастер-пароль нужен, чтобы разблокировать хранилище.", Location = new Point(0, 92), AutoSize = true, MaximumSize = new Size(470, 0) };
+        var hint = new Label { Text = global::RemoteHub.L.T("API-ключ: веб-хранилище → Настройки → Безопасность → Ключи → «Посмотреть API-ключ». Мастер-пароль нужен, чтобы разблокировать хранилище."), Location = new Point(0, 92), AutoSize = true, MaximumSize = new Size(470, 0) };
         _keyPanel.Controls.AddRange(new Control[] { _clientId, _secret, _pass2, hint });
         Controls.Add(_keyPanel);
         Next(156);
@@ -197,11 +197,11 @@ public sealed class BitwardenLoginForm : Form
         _error = (Label)Add(new Label { AutoSize = true, MaximumSize = new Size(470, 0), ForeColor = Color.IndianRed });
         Next(46);
 
-        var console = new Button { Text = "Через консоль…", Location = new Point(16, y), Size = new Size(130, 28) };
+        var console = new Button { Text = global::RemoteHub.L.T("Через консоль…"), Location = new Point(16, y), Size = new Size(130, 28) };
         console.Click += (_, _) => ViaConsole();
-        _ok = new Button { Text = "Войти", Location = new Point(300, y), Size = new Size(90, 28) };
+        _ok = new Button { Text = global::RemoteHub.L.T("Войти"), Location = new Point(300, y), Size = new Size(90, 28) };
         _ok.Click += async (_, _) => await DoLogin();
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Location = new Point(396, y), Size = new Size(90, 28) };
+        var cancel = new Button { Text = global::RemoteHub.L.T("Отмена"), DialogResult = DialogResult.Cancel, Location = new Point(396, y), Size = new Size(90, 28) };
         Controls.AddRange(new Control[] { console, _ok, cancel });
         AcceptButton = _ok; CancelButton = cancel;
         ClientSize = new Size(500, y + 42);
@@ -222,12 +222,12 @@ public sealed class BitwardenLoginForm : Form
     bool PrepareServer()
     {
         var url = Chosen;
-        if (_own.Checked && !Uri.TryCreate(url, UriKind.Absolute, out _)) { _error.Text = "Укажите адрес сервера, например https://vault.example.ru"; _url.Focus(); return false; }
+        if (_own.Checked && !Uri.TryCreate(url, UriKind.Absolute, out _)) { _error.Text = global::RemoteHub.L.T("Укажите адрес сервера, например https://vault.example.ru"); _url.Focus(); return false; }
         Store.Settings.BitwardenServer = url; Store.SaveSettings();
         var st = Bitwarden.Status();
         if (st.status != "unauthenticated")
         {
-            if (MessageBox.Show(this, $"Сейчас выполнен вход {st.email}. Выйти из этой учётной записи и войти заново?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
+            if (MessageBox.Show(this, global::RemoteHub.L.F("Сейчас выполнен вход {0}. Выйти из этой учётной записи и войти заново?", st.email), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
             Bitwarden.Logout();
         }
         Bitwarden.SetServer(url);
@@ -237,9 +237,9 @@ public sealed class BitwardenLoginForm : Form
     async Task DoLogin()
     {
         _error.Text = "";
-        if (_byPass.Checked && (_email.TextLength == 0 || _pass.TextLength == 0)) { _error.Text = "Введите e-mail и мастер-пароль."; return; }
-        if (_byKey.Checked && (_clientId.TextLength == 0 || _secret.TextLength == 0 || _pass2.TextLength == 0)) { _error.Text = "Введите client_id, client_secret и мастер-пароль."; return; }
-        if (_byPass.Checked && _method.SelectedIndex > 0 && _code.TextLength == 0) { _error.Text = "Введите код двухэтапного входа."; _code.Focus(); return; }
+        if (_byPass.Checked && (_email.TextLength == 0 || _pass.TextLength == 0)) { _error.Text = global::RemoteHub.L.T("Введите e-mail и мастер-пароль."); return; }
+        if (_byKey.Checked && (_clientId.TextLength == 0 || _secret.TextLength == 0 || _pass2.TextLength == 0)) { _error.Text = global::RemoteHub.L.T("Введите client_id, client_secret и мастер-пароль."); return; }
+        if (_byPass.Checked && _method.SelectedIndex > 0 && _code.TextLength == 0) { _error.Text = global::RemoteHub.L.T("Введите код двухэтапного входа."); _code.Focus(); return; }
         UseWaitCursor = true; Enabled = false;
         try
         {
@@ -259,23 +259,23 @@ public sealed class BitwardenLoginForm : Form
     static string Friendly(string e)
     {
         var l = e.ToLowerInvariant();
-        if (l.Contains("two-step") || l.Contains("two step") || l.Contains("2fa")) return "Нужен код двухэтапного входа: выберите способ и введите код.";
-        if (l.Contains("new device") || l.Contains("device verification")) return "Сервер требует подтвердить новое устройство кодом из письма. Войдите по API-ключу или через консоль.";
-        if (l.Contains("username or password is incorrect") || l.Contains("invalid_grant")) return "Неверный e-mail или мастер-пароль.";
-        if (l.Contains("captcha")) return "Сервер запросил капчу. Войдите по API-ключу.";
+        if (l.Contains("two-step") || l.Contains("two step") || l.Contains("2fa")) return global::RemoteHub.L.T("Нужен код двухэтапного входа: выберите способ и введите код.");
+        if (l.Contains("new device") || l.Contains("device verification")) return global::RemoteHub.L.T("Сервер требует подтвердить новое устройство кодом из письма. Войдите по API-ключу или через консоль.");
+        if (l.Contains("username or password is incorrect") || l.Contains("invalid_grant")) return global::RemoteHub.L.T("Неверный e-mail или мастер-пароль.");
+        if (l.Contains("captcha")) return global::RemoteHub.L.T("Сервер запросил капчу. Войдите по API-ключу.");
         return e.Length > 400 ? e[..400] : e;
     }
 
     async void SendEmailCode()
     {
-        if (_email.TextLength == 0 || _pass.TextLength == 0) { _error.Text = "Сначала введите e-mail и мастер-пароль."; return; }
+        if (_email.TextLength == 0 || _pass.TextLength == 0) { _error.Text = global::RemoteHub.L.T("Сначала введите e-mail и мастер-пароль."); return; }
         UseWaitCursor = true; Enabled = false;
         try
         {
             if (!await Task.Run(() => Dialogs.InvokeUI(PrepareServer))) return;
             string email = _email.Text, pass = _pass.Text;
             await Task.Run(() => Bitwarden.RequestEmailCode(email, pass));
-            _error.Text = "Код отправлен на почту (если включён двухэтапный вход по e-mail). Введите его и нажмите «Войти».";
+            _error.Text = global::RemoteHub.L.T("Код отправлен на почту (если включён двухэтапный вход по e-mail). Введите его и нажмите «Войти».");
             _code.Focus();
         }
         catch (Exception ex) { _error.Text = Friendly(ex.Message); }
@@ -287,7 +287,7 @@ public sealed class BitwardenLoginForm : Form
         try { if (!PrepareServer()) return; }
         catch (Exception ex) { _error.Text = Friendly(ex.Message); return; }
         var cli = Bitwarden.FindCli();
-        _openConsole($"cmd.exe /k \"echo Сервер: {Chosen} & \"{cli}\" login\"");
+        _openConsole(global::RemoteHub.L.F("cmd.exe /k \"echo Сервер: {0} & \"{1}\" login\"", Chosen, cli));
         DialogResult = DialogResult.Cancel;
     }
 
@@ -301,7 +301,7 @@ public sealed class BitwardenLoginForm : Form
     /// <summary>Shows the sign-in window. Returns true when the vault ended up logged in and unlocked.</summary>
     public static bool Run(IWin32Window owner, Action<string> openConsole)
     {
-        if (Bitwarden.FindCli() == null) { MessageBox.Show(owner, "Bitwarden CLI (bw) не найден.\nУстановите: winget install Bitwarden.CLI — или укажите путь к bw.exe в Параметрах.", "Bitwarden"); return false; }
+        if (Bitwarden.FindCli() == null) { MessageBox.Show(owner, global::RemoteHub.L.T("Bitwarden CLI (bw) не найден.\nУстановите: winget install Bitwarden.CLI — или укажите путь к bw.exe в Параметрах."), "Bitwarden"); return false; }
         (string status, string email, string server) st;
         try { Cursor.Current = Cursors.WaitCursor; st = Bitwarden.Status(); }
         catch (Exception ex) { MessageBox.Show(owner, ex.Message, "Bitwarden"); return false; }
@@ -309,7 +309,7 @@ public sealed class BitwardenLoginForm : Form
         var current = !string.IsNullOrEmpty(Store.Settings.BitwardenServer) ? Store.Settings.BitwardenServer : st.server ?? "";
         using var f = new BitwardenLoginForm(st, current, openConsole);
         var ok = f.ShowDialog(owner) == DialogResult.OK;
-        if (ok) MessageBox.Show(owner, "Вход в Bitwarden выполнен, хранилище разблокировано.", "Bitwarden");
+        if (ok) MessageBox.Show(owner, global::RemoteHub.L.T("Вход в Bitwarden выполнен, хранилище разблокировано."), "Bitwarden");
         return ok;
     }
 }
@@ -331,7 +331,7 @@ public static class VaultActions
         if (it == null) return null;
         if (it.IsSshKey || string.IsNullOrEmpty(it.Password))
         {
-            MessageBox.Show(owner, "В выбранной записи нет пароля.", "Bitwarden");
+            MessageBox.Show(owner, global::RemoteHub.L.T("В выбранной записи нет пароля."), "Bitwarden");
             return null;
         }
         return it;

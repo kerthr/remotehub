@@ -194,6 +194,12 @@ public static class Theme
     public static void ApplyItem(ToolStripItem it)
     {
         it.ForeColor = Text;
+        // "Text\tShortcut": a menu draws the tab as a narrow gap, so the key ran into the text; use the shortcut column
+        if (it is ToolStripMenuItem mi && mi.Text is { } t && t.IndexOf('\t') is var tab and > 0)
+        {
+            mi.ShortcutKeyDisplayString = t[(tab + 1)..];
+            mi.Text = t[..tab];
+        }
         if (it is ToolStripDropDownItem dd)
         {
             dd.DropDown.BackColor = Panel;

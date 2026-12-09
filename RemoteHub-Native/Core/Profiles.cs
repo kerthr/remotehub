@@ -129,7 +129,7 @@ public static class ProfileEngine
             var (user, dom) = SplitLogin(it.User);
             var p = new CredentialProfile
             {
-                Name = it.Name ?? "Профиль",
+                Name = it.Name ?? L.T("Профиль"),
                 Username = user, Domain = dom ?? "",
                 Tags = it.Notes ?? "",
                 BitwardenItemId = it.Id,
@@ -143,7 +143,7 @@ public static class ProfileEngine
 
         Store.Settings.ProfileSyncedAt = DateTime.Now;
         Store.SaveProfiles(); Store.SaveSettings();
-        return $"Отправлено в Bitwarden: {pushed}, получено: {pulled}.";
+        return L.F("Отправлено в Bitwarden: {0}, получено: {1}.", pushed, pulled);
     }
 
     /// <summary>Runs on unlock / startup when sync is automatic.</summary>

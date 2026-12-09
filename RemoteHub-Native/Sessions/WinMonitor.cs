@@ -58,7 +58,7 @@ public sealed class WinMonitor : IDisposable
         {
             using var p = new Ping();
             var r = p.Send(_s.Host, 1500);
-            var ping = r.Status == IPStatus.Success ? $"ping {r.RoundtripTime} мс" : "ping —";
+            var ping = r.Status == IPStatus.Success ? L.F("ping {0} мс", r.RoundtripTime) : "ping —";
             _st.Extra = string.IsNullOrEmpty(_wmiNote) ? ping : $"{ping} · {_wmiNote}";
         }
         catch { }
@@ -75,10 +75,10 @@ public sealed class WinMonitor : IDisposable
             if (!string.IsNullOrEmpty(name)) _st.Host = name;
             var dom = info.DnsDomain ?? info.NbDomain;
             if (info.Build > 0)
-                _st.Os = $"Windows {info.Major}.{info.Minor}.{info.Build} {GuessEdition(info.Build)}".Trim() + (string.IsNullOrEmpty(dom) ? "" : $" · домен {dom}");
-            else if (!string.IsNullOrEmpty(dom)) _st.Os = "домен " + dom;
+                _st.Os = $"Windows {info.Major}.{info.Minor}.{info.Build} {GuessEdition(info.Build)}".Trim() + (string.IsNullOrEmpty(dom) ? "" : L.F(" · домен {0}", dom));
+            else if (!string.IsNullOrEmpty(dom)) _st.Os = L.T("домен ") + dom;
             if (info.CertExpires != default && info.CertExpires < DateTime.Now.AddDays(14))
-                _wmiNote = $"сертификат RDP истекает {info.CertExpires:dd.MM.yyyy}";
+                _wmiNote = L.F("сертификат RDP истекает {0:dd.MM.yyyy}", info.CertExpires);
         }
         catch { }
     }
@@ -125,7 +125,7 @@ public sealed class WinMonitor : IDisposable
                 o.Timeout = TimeSpan.FromSeconds(8);
                 cs = CimSession.Create(_s.Host, o);
                 var probe = cs.QueryInstances(_cimNs, "WQL", "SELECT Caption FROM Win32_OperatingSystem").FirstOrDefault();
-                if (probe == null) throw new Exception("пустой ответ");
+                if (probe == null) throw new Exception(L.T("пустой ответ"));
                 _cim = cs;
                 _wmiNote = "WMI: " + name;
                 return;
@@ -138,7 +138,7 @@ public sealed class WinMonitor : IDisposable
             }
             catch (Exception ex) { cs?.Dispose(); lastErr = ex.Message; }
         }
-        _wmiNote = denied ? "WMI: нет прав (нужен администратор или «Пользователи удалённого управления»)" : "WMI недоступен";
+        _wmiNote = denied ? L.T("WMI: нет прав (нужен администратор или «Пользователи удалённого управления»)") : L.T("WMI недоступен");
         // retry later: rights or firewall may change, but don't hammer the server
         _nextCimTry = DateTime.Now.AddMinutes(denied ? 10 : 3);
         _ = lastErr;
@@ -180,7 +180,7 @@ public sealed class WinMonitor : IDisposable
                 if (P(os, "LastBootUpTime") is DateTime boot)
                 {
                     var up = DateTime.Now - boot;
-                    _st.Uptime = up.TotalDays >= 1 ? $"up {(int)up.TotalDays}д {up.Hours}ч" : $"up {up.Hours}ч {up.Minutes}м";
+                    _st.Uptime = up.TotalDays >= 1 ? L.F("up {0}д {1}ч", (int)up.TotalDays, up.Hours) : L.F("up {0}ч {1}м", up.Hours, up.Minutes);
                 }
                 if (P(os, "TotalVisibleMemorySize") is ulong tot && P(os, "FreePhysicalMemory") is ulong free && tot > 0)
                     _st.Mem = $"RAM {SshMonitor.Fmt((long)(tot - free) * 1024)}/{SshMonitor.Fmt((long)tot * 1024)} ({100 * (tot - free) / tot}%)";
@@ -188,7 +188,7 @@ public sealed class WinMonitor : IDisposable
                 var disk = Q($"SELECT DeviceID, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType=3").ToList();
                 var sd = disk.FirstOrDefault(d => string.Equals(P(d, "DeviceID") as string, sysDrive, StringComparison.OrdinalIgnoreCase)) ?? disk.FirstOrDefault();
                 if (sd != null && P(sd, "Size") is ulong size && P(sd, "FreeSpace") is ulong fs && size > 0)
-                    _st.Disk = $"{P(sd, "DeviceID")} {100 - 100 * fs / size}% из {SshMonitor.Fmt((long)size)}" + (disk.Count > 1 ? $" (+{disk.Count - 1})" : "");
+                    _st.Disk = L.F("{0} {1}% из {2}", P(sd, "DeviceID"), 100 - 100 * fs / size, SshMonitor.Fmt((long)size)) + (disk.Count > 1 ? $" (+{disk.Count - 1})" : "");
             }
             var cpu = Q("SELECT PercentProcessorTime FROM Win32_PerfFormattedData_PerfOS_Processor WHERE Name='_Total'").FirstOrDefault();
             object pct = P(cpu, "PercentProcessorTime");
@@ -201,7 +201,7 @@ public sealed class WinMonitor : IDisposable
             var n = P(cs, "NumberOfLogicalProcessors");
             if (pct != null) _st.Cpu = $"CPU {Convert.ToDouble(pct):0}%" + (n != null ? $" ×{n}" : "");
             var users = Q("SELECT Handle FROM Win32_Process WHERE Name='explorer.exe'").Count();
-            _st.Load = $"польз. {users}";
+            _st.Load = L.F("польз. {0}", users);
         }
         catch (CimException)
         {

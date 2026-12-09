@@ -21,6 +21,8 @@ internal static class Program
         TaskScheduler.UnobservedTaskException += (_, e) => e.SetObserved();
 
         Store.Load();
+        L.Init(Store.Settings.Language);
+        Store.Root.Name = L.T("Все сессии");   // set while loading, before the language was known
         Sessions.FileBrowserView.CleanStaleTemp();
         Theme.Set(Store.Settings.Theme);
         MainWin = new MainForm();
@@ -35,6 +37,6 @@ internal static class Program
             File.AppendAllText(Path.Combine(Store.Dir, "error.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
         }
         catch { }
-        MessageBox.Show(ex.Message, "RemoteHub — ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show(ex.Message, L.T("RemoteHub — ошибка"), MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 }

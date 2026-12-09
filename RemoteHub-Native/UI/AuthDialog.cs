@@ -24,7 +24,7 @@ public sealed class AuthDialog : Form
 
     AuthDialog(SessionInfo s, AuthFields fields, string error)
     {
-        Text = "Аутентификация";
+        Text = L.T("Аутентификация");
         Font = new Font("Segoe UI", 9f);
         AutoScaleMode = AutoScaleMode.Dpi;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -61,38 +61,38 @@ public sealed class AuthDialog : Form
         }
         void Wide(Control c, bool visible) { if (!visible) return; t.Controls.Add(c, 0, row); t.SetColumnSpan(c, 3); row++; }
 
-        _user = Row("Пользователь:", fields.HasFlag(AuthFields.User));
-        _domain = Row("Домен:", fields.HasFlag(AuthFields.Domain));
+        _user = Row(L.T("Пользователь:"), fields.HasFlag(AuthFields.User));
+        _domain = Row(L.T("Домен:"), fields.HasFlag(AuthFields.Domain));
         var eye = new Button { Text = "👁", Width = 30, Height = 24, FlatStyle = FlatStyle.Flat, TabStop = false, Margin = new Padding(4, 3, 0, 3) };
-        _pass = Row("Пароль:", fields.HasFlag(AuthFields.Password), eye);
+        _pass = Row(L.T("Пароль:"), fields.HasFlag(AuthFields.Password), eye);
         _pass.UseSystemPasswordChar = true;
         eye.MouseDown += (_, _) => _pass.UseSystemPasswordChar = false;
         eye.MouseUp += (_, _) => _pass.UseSystemPasswordChar = true;
 
-        _useKey = new CheckBox { Text = "Вход по ключу SSH", AutoSize = true, Margin = new Padding(0, 6, 0, 2) };
+        _useKey = new CheckBox { Text = L.T("Вход по ключу SSH"), AutoSize = true, Margin = new Padding(0, 6, 0, 2) };
         Wide(_useKey, fields.HasFlag(AuthFields.Key));
         var browse = new Button { Text = "…", Width = 30, Height = 24, FlatStyle = FlatStyle.Flat, Margin = new Padding(4, 3, 0, 3) };
-        _key = Row("Файл ключа:", fields.HasFlag(AuthFields.Key), browse);
+        _key = Row(L.T("Файл ключа:"), fields.HasFlag(AuthFields.Key), browse);
         _key.PlaceholderText = "%USERPROFILE%\\.ssh\\id_ed25519";
         browse.Click += (_, _) =>
         {
-            using var d = new OpenFileDialog { Title = "Закрытый ключ", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh") };
+            using var d = new OpenFileDialog { Title = L.T("Закрытый ключ"), InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh") };
             if (d.ShowDialog(this) == DialogResult.OK) { _key.Text = d.FileName; _useKey.Checked = true; }
         };
-        _useKey.CheckedChanged += (_, _) => { _key.Enabled = browse.Enabled = _useKey.Checked; if (_useKey.Checked && _pass.TextLength == 0) _pass.PlaceholderText = "пароль ключа (если есть)"; };
+        _useKey.CheckedChanged += (_, _) => { _key.Enabled = browse.Enabled = _useKey.Checked; if (_useKey.Checked && _pass.TextLength == 0) _pass.PlaceholderText = L.T("пароль ключа (если есть)"); };
 
-        _save = new CheckBox { Text = s.IsTransient ? "Запомнить (сессия не сохранена — только до закрытия)" : "Сохранить пароль (шифрование Windows DPAPI)", AutoSize = true, Margin = new Padding(0, 8, 0, 2), Enabled = !s.IsTransient };
+        _save = new CheckBox { Text = s.IsTransient ? L.T("Запомнить (сессия не сохранена — только до закрытия)") : L.T("Сохранить пароль (шифрование Windows DPAPI)"), AutoSize = true, Margin = new Padding(0, 8, 0, 2), Enabled = !s.IsTransient };
         Wide(_save, true);
-        _saveVault = new CheckBox { Text = "Сохранить логин и пароль в Bitwarden", AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+        _saveVault = new CheckBox { Text = L.T("Сохранить логин и пароль в Bitwarden"), AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
         Wide(_saveVault, Bitwarden.FindCli() != null && fields.HasFlag(AuthFields.Password));
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10, 8, 10, 8) };
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
-        var ok = new Button { Text = "Подключить", DialogResult = DialogResult.OK, Size = new Size(100, 28) };
+        var cancel = new Button { Text = L.T("Отмена"), DialogResult = DialogResult.Cancel, Size = new Size(90, 28) };
+        var ok = new Button { Text = L.T("Подключить"), DialogResult = DialogResult.OK, Size = new Size(100, 28) };
         buttons.Controls.Add(cancel); buttons.Controls.Add(ok);
         if (VaultPicker != null)
         {
-            var vault = new Button { Text = "Из Bitwarden…", Size = new Size(120, 28) };
+            var vault = new Button { Text = L.T("Из Bitwarden…"), Size = new Size(120, 28) };
             vault.Click += (_, _) =>
             {
                 var r = VaultPicker(s, this);
@@ -100,7 +100,7 @@ public sealed class AuthDialog : Form
                 if (!string.IsNullOrEmpty(r.User)) _user.Text = r.User;
                 if (!string.IsNullOrEmpty(r.Domain)) _domain.Text = r.Domain;
                 if (r.Password != null) _pass.Text = r.Password;
-                if (r.KeyText != null) { _vaultKeyText = r.KeyText; _useKey.Checked = true; _key.Text = r.KeyFile ?? "(ключ из Bitwarden)"; _key.ReadOnly = true; }
+                if (r.KeyText != null) { _vaultKeyText = r.KeyText; _useKey.Checked = true; _key.Text = r.KeyFile ?? L.T("(ключ из Bitwarden)"); _key.ReadOnly = true; }
                 else if (r.UseKey) { _useKey.Checked = true; _key.Text = r.KeyFile; }
             };
             buttons.Controls.Add(vault);
@@ -176,7 +176,7 @@ public sealed class AuthDialog : Form
                             string.IsNullOrEmpty(r.Domain) ? r.User : r.Domain + "\\" + r.User, r.Password,
                             $"{s.Protocol.ToString().ToLowerInvariant()}://{s.Host}");
                 }
-                catch (Exception ex) { MessageBox.Show(Program.MainWin, "Не удалось сохранить в Bitwarden: " + ex.Message, "Bitwarden"); }
+                catch (Exception ex) { MessageBox.Show(Program.MainWin, L.T("Не удалось сохранить в Bitwarden: ") + ex.Message, "Bitwarden"); }
             });
         }
         if (fields.HasFlag(AuthFields.Key))

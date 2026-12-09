@@ -18,10 +18,10 @@ public static class Dialogs
 
     public static (string password, bool save)? Password(string prompt, bool allowSave)
     {
-        using var f = MakeForm("Пароль", 380);
+        using var f = MakeForm(L.T("Пароль"), 380);
         var lbl = new Label { Text = prompt, AutoSize = true, Location = new Point(12, 12), MaximumSize = new Size(350, 0) };
         var tb = new TextBox { Location = new Point(12, 40), Width = 350, UseSystemPasswordChar = true };
-        var cb = new CheckBox { Text = "Сохранить пароль (шифруется для текущего пользователя Windows)", AutoSize = true, Location = new Point(12, 70), Visible = allowSave };
+        var cb = new CheckBox { Text = L.T("Сохранить пароль (шифруется для текущего пользователя Windows)"), AutoSize = true, Location = new Point(12, 70), Visible = allowSave };
         f.Controls.AddRange(new Control[] { lbl, tb, cb });
         AddButtons(f, 100);
         Theme.Apply(f);
@@ -39,7 +39,7 @@ public static class Dialogs
     static void AddButtons(Form f, int top)
     {
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Size = new Size(85, 27), Location = new Point(f.ClientSize.Width - 186, top) };
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(85, 27), Location = new Point(f.ClientSize.Width - 95, top) };
+        var cancel = new Button { Text = L.T("Отмена"), DialogResult = DialogResult.Cancel, Size = new Size(85, 27), Location = new Point(f.ClientSize.Width - 95, top) };
         f.Controls.Add(ok); f.Controls.Add(cancel);
         f.AcceptButton = ok; f.CancelButton = cancel;
         f.ClientSize = new Size(f.ClientSize.Width, top + 40);
@@ -65,13 +65,13 @@ public static class Dialogs
 
     public static DialogResult InvokeAsk(string text, MessageBoxIcon icon) => InvokeUI(() =>
     {
-        using var f = MakeForm("Проверка ключа сервера", 480);
+        using var f = MakeForm(L.T("Проверка ключа сервера"), 480);
         var lbl = new Label { Text = text, AutoSize = true, Location = new Point(12, 12), MaximumSize = new Size(456, 0), Font = new Font("Segoe UI", 9f) };
         f.Controls.Add(lbl);
         int top = lbl.Bottom + 16;
-        var yes = new Button { Text = "Принять и сохранить", DialogResult = DialogResult.Yes, Size = new Size(150, 27), Location = new Point(12, top) };
-        var once = new Button { Text = "Только сейчас", DialogResult = DialogResult.No, Size = new Size(120, 27), Location = new Point(168, top) };
-        var cancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Size = new Size(90, 27), Location = new Point(378, top) };
+        var yes = new Button { Text = L.T("Принять и сохранить"), DialogResult = DialogResult.Yes, Size = new Size(150, 27), Location = new Point(12, top) };
+        var once = new Button { Text = L.T("Только сейчас"), DialogResult = DialogResult.No, Size = new Size(120, 27), Location = new Point(168, top) };
+        var cancel = new Button { Text = L.T("Отмена"), DialogResult = DialogResult.Cancel, Size = new Size(90, 27), Location = new Point(378, top) };
         f.Controls.AddRange(new Control[] { yes, once, cancel });
         f.CancelButton = cancel;
         f.ClientSize = new Size(480, top + 40);

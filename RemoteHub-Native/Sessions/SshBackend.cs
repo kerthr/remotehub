@@ -34,8 +34,8 @@ public static class SshAuth
             try { key = string.IsNullOrEmpty(pass) ? new PrivateKeyFile(path) : new PrivateKeyFile(path, pass); }
             catch (SshPassPhraseNullOrEmptyException)
             {
-                pass = Dialogs.InvokeInput("Ключ SSH", $"Пароль для ключа {Path.GetFileName(path)}:", true);
-                if (pass == null) throw new OperationCanceledException("Отменено");
+                pass = Dialogs.InvokeInput(L.T("Ключ SSH"), L.F("Пароль для ключа {0}:", Path.GetFileName(path)), true);
+                if (pass == null) throw new OperationCanceledException(L.T("Отменено"));
                 key = new PrivateKeyFile(path, pass);
             }
             methods.Add(new PrivateKeyAuthenticationMethod(s.Username, key));
@@ -48,7 +48,7 @@ public static class SshAuth
             foreach (var p in e.Prompts)
             {
                 if (!string.IsNullOrEmpty(pwd) && p.Request.Contains("assword", StringComparison.OrdinalIgnoreCase)) p.Response = pwd;
-                else p.Response = Dialogs.InvokeInput("Аутентификация " + s.Host, p.Request, !p.IsEchoed) ?? "";
+                else p.Response = Dialogs.InvokeInput(L.T("Аутентификация ") + s.Host, p.Request, !p.IsEchoed) ?? "";
             }
         };
         methods.Add(kbd);
@@ -74,8 +74,8 @@ public static class SshAuth
             if (Environment.GetEnvironmentVariable("RH_AUTOTRUST") == "1") { e.CanTrust = true; return; }
 #endif
             string msg = known == null
-                ? $"Подключение к {id} впервые.\n\nОтпечаток ключа сервера:\n{fp}\n\nДоверять этому серверу и сохранить ключ?"
-                : $"ВНИМАНИЕ! Ключ сервера {id} изменился!\n\nБыл:   {known}\nСтал:  {fp}\n\nВозможна атака «человек посередине». Всё равно подключиться и заменить ключ?";
+                ? L.F("Подключение к {0} впервые.\n\nОтпечаток ключа сервера:\n{1}\n\nДоверять этому серверу и сохранить ключ?", id, fp)
+                : L.F("ВНИМАНИЕ! Ключ сервера {0} изменился!\n\nБыл:   {1}\nСтал:  {2}\n\nВозможна атака «человек посередине». Всё равно подключиться и заменить ключ?", id, known, fp);
             var r = Dialogs.InvokeAsk(msg, known == null ? MessageBoxIcon.Question : MessageBoxIcon.Warning);
             if (r == DialogResult.Yes)
             {
@@ -89,9 +89,9 @@ public static class SshAuth
 
     public static string FriendlyError(Exception ex) => ex switch
     {
-        SshAuthenticationException => "Ошибка аутентификации: " + ex.Message,
-        SshConnectionException => "Ошибка SSH: " + ex.Message,
-        System.Net.Sockets.SocketException se => $"Сеть: {se.Message} ({se.SocketErrorCode})",
+        SshAuthenticationException => L.T("Ошибка аутентификации: ") + ex.Message,
+        SshConnectionException => L.T("Ошибка SSH: ") + ex.Message,
+        System.Net.Sockets.SocketException se => L.F("Сеть: {0} ({1})", se.Message, se.SocketErrorCode),
         AggregateException ae when ae.InnerException != null => FriendlyError(ae.InnerException),
         _ => ex.Message
     };
@@ -124,12 +124,12 @@ public class SshBackend : ITerminalBackend
             {
                 var fp = ParseForward(line.Trim());
                 Client.AddForwardedPort(fp);
-                fp.Exception += (_, e) => Info?.Invoke($"Туннель {line}: {e.Exception.Message}");
+                fp.Exception += (_, e) => Info?.Invoke(L.F("Туннель {0}: {1}", line, e.Exception.Message));
                 fp.Start();
                 _forwards.Add(fp);
-                Info?.Invoke("Туннель запущен: " + line);
+                Info?.Invoke(L.T("Туннель запущен: ") + line);
             }
-            catch (Exception ex) { Info?.Invoke($"Туннель {line}: {ex.Message}"); }
+            catch (Exception ex) { Info?.Invoke(L.F("Туннель {0}: {1}", line, ex.Message)); }
         }
 
         _shell = Client.CreateShellStream(string.IsNullOrWhiteSpace(_s.TerminalType) ? "xterm-256color" : _s.TerminalType,
@@ -163,7 +163,7 @@ public class SshBackend : ITerminalBackend
             case 'D':
                 return new ForwardedPortDynamic(bhost, bport);
         }
-        throw new FormatException("Ожидается L/R/D");
+        throw new FormatException(L.T("Ожидается L/R/D"));
     }
 
     void ReadLoop()
@@ -180,7 +180,7 @@ public class SshBackend : ITerminalBackend
             }
         }
         catch (Exception ex) { Fail(SshAuth.FriendlyError(ex)); return; }
-        Fail("Соединение закрыто");
+        Fail(L.T("Соединение закрыто"));
     }
 
     void Fail(string reason)
@@ -288,18 +288,18 @@ public class SshMonitor : IDisposable
         if (d.TryGetValue("D", out var dk))
         {
             var p = dk.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => long.TryParse(x, out var v) ? v : 0).ToArray();
-            if (p.Length >= 2 && p[1] > 0) _st.Disk = $"/ {100 * p[0] / p[1]}% из {Fmt(p[1] * 1024)}";
+            if (p.Length >= 2 && p[1] > 0) _st.Disk = L.F("/ {0}% из {1}", 100 * p[0] / p[1], Fmt(p[1] * 1024));
         }
         if (d.TryGetValue("U", out var u) && long.TryParse(u, out var sec))
         {
             var ts = TimeSpan.FromSeconds(sec);
-            _st.Uptime = ts.TotalDays >= 1 ? $"up {(int)ts.TotalDays}д {ts.Hours}ч" : $"up {ts.Hours}ч {ts.Minutes}м";
+            _st.Uptime = ts.TotalDays >= 1 ? L.F("up {0}д {1}ч", (int)ts.TotalDays, ts.Hours) : L.F("up {0}ч {1}м", ts.Hours, ts.Minutes);
         }
     }
 
     public static string Fmt(long bytes)
     {
-        string[] u = { "Б", "КБ", "МБ", "ГБ", "ТБ" };
+        string[] u = { L.T("Б"), L.T("КБ"), L.T("МБ"), L.T("ГБ"), L.T("ТБ") };
         double v = bytes; int i = 0;
         while (v >= 1024 && i < u.Length - 1) { v /= 1024; i++; }
         return i == 0 ? $"{v:0} {u[i]}" : $"{v:0.#} {u[i]}";

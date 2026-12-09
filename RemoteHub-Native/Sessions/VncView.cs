@@ -32,12 +32,12 @@ public class RfbClient : IDisposable
     public void Connect(string host, int port, Func<string> password, bool shared)
     {
         _tcp = new TcpClient { NoDelay = true };
-        if (!_tcp.ConnectAsync(host, port).Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("Таймаут подключения");
+        if (!_tcp.ConnectAsync(host, port).Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException(L.T("Таймаут подключения"));
         _s = new BufferedStream(_tcp.GetStream(), 65536);
         _r = new BinaryReader(_s);
 
         var ver = Encoding.ASCII.GetString(ReadBytes(12));
-        if (!ver.StartsWith("RFB ")) throw new Exception("Это не VNC-сервер");
+        if (!ver.StartsWith("RFB ")) throw new Exception(L.T("Это не VNC-сервер"));
         int major = int.Parse(ver.Substring(4, 3)), minor = int.Parse(ver.Substring(8, 3));
         int useMinor = major > 3 ? 8 : Math.Min(minor, 8);
         if (useMinor != 3 && useMinor != 7 && useMinor != 8) useMinor = useMinor > 7 ? 8 : 3;
@@ -48,24 +48,24 @@ public class RfbClient : IDisposable
         else
         {
             int n = _r.ReadByte();
-            if (n == 0) throw new Exception("Сервер отказал: " + ReadString());
+            if (n == 0) throw new Exception(L.T("Сервер отказал: ") + ReadString());
             var types = ReadBytes(n);
             sec = types.Contains((byte)1) ? 1 : types.Contains((byte)2) ? 2 : -1;
             if (types.Contains((byte)2) && !types.Contains((byte)1)) sec = 2;
-            if (sec < 0) throw new Exception("Неподдерживаемый тип безопасности VNC: " + string.Join(",", types));
+            if (sec < 0) throw new Exception(L.T("Неподдерживаемый тип безопасности VNC: ") + string.Join(",", types));
             WriteRaw(new[] { (byte)sec });
         }
-        if (sec == 0) throw new Exception("Сервер отказал: " + ReadString());
+        if (sec == 0) throw new Exception(L.T("Сервер отказал: ") + ReadString());
         if (sec == 2)
         {
             var challenge = ReadBytes(16);
-            var pwd = password() ?? throw new OperationCanceledException("Отменено");
+            var pwd = password() ?? throw new OperationCanceledException(L.T("Отменено"));
             WriteRaw(VncDes(challenge, pwd));
         }
         if (sec == 2 || useMinor == 8)
         {
             var res = ReadU32();
-            if (res != 0) throw new Exception(useMinor == 8 ? "Ошибка аутентификации: " + ReadString() : "Неверный пароль VNC");
+            if (res != 0) throw new Exception(useMinor == 8 ? L.T("Ошибка аутентификации: ") + ReadString() : L.T("Неверный пароль VNC"));
         }
 
         WriteRaw(new[] { (byte)(shared ? 1 : 0) });
@@ -126,13 +126,13 @@ public class RfbClient : IDisposable
                         var t = Encoding.Latin1.GetString(ReadBytes(Len(ReadU32(), 4 << 20)));
                         CutText?.Invoke(t);
                         break;
-                    default: throw new Exception("Неизвестное сообщение сервера: " + type);
+                    default: throw new Exception(L.T("Неизвестное сообщение сервера: ") + type);
                 }
             }
         }
         catch (Exception ex)
         {
-            if (!_closed) { _closed = true; Closed?.Invoke(ex is EndOfStreamException ? "Соединение закрыто сервером" : ex.Message); }
+            if (!_closed) { _closed = true; Closed?.Invoke(ex is EndOfStreamException ? L.T("Соединение закрыто сервером") : ex.Message); }
         }
     }
 
@@ -146,7 +146,7 @@ public class RfbClient : IDisposable
             int enc = (int)ReadU32();
             // the server controls every number here: a rectangle outside the screen is a broken or hostile server
             if (enc != -223 && ((long)x + w > Width || (long)y + h > Height))
-                throw new Exception($"Сервер прислал область за пределами экрана ({x},{y} {w}x{h})");
+                throw new Exception(L.F("Сервер прислал область за пределами экрана ({0},{1} {2}x{3})", x, y, w, h));
             switch (enc)
             {
                 case 0: Raw(x, y, w, h); break;
@@ -158,7 +158,7 @@ public class RfbClient : IDisposable
                     lock (FbLock) { Width = w; Height = h; Fb = new int[w * h]; }
                     Resized?.Invoke();
                     continue;
-                default: throw new Exception("Неподдерживаемая кодировка " + enc);
+                default: throw new Exception(L.T("Неподдерживаемая кодировка ") + enc);
             }
             Updated?.Invoke(new Rectangle(x, y, w, h));
         }
@@ -180,7 +180,7 @@ public class RfbClient : IDisposable
     void CopyRect(int x, int y, int w, int h)
     {
         int sx = ReadU16(), sy = ReadU16();
-        if (sx + w > Width || sy + h > Height) throw new Exception("Неверная область CopyRect");
+        if (sx + w > Width || sy + h > Height) throw new Exception(L.T("Неверная область CopyRect"));
         lock (FbLock)
         {
             var tmp = new int[w * h];
@@ -260,7 +260,7 @@ public class RfbClient : IDisposable
         while (got < count)
         {
             int n = _zlib.Read(buf, got, count - got);
-            if (n <= 0) throw new Exception("Ошибка распаковки ZRLE");
+            if (n <= 0) throw new Exception(L.T("Ошибка распаковки ZRLE"));
             got += n;
         }
     }
@@ -329,7 +329,7 @@ public class RfbClient : IDisposable
                     Array.Fill(tile, palette[idx], i, Math.Min(run, cnt - i)); i += run;
                 }
             }
-            else throw new Exception("Неверный ZRLE subencoding " + sub);
+            else throw new Exception(L.T("Неверный ZRLE subencoding ") + sub);
 
             lock (FbLock)
                 for (int r = 0; r < th; r++)
@@ -389,12 +389,12 @@ public class RfbClient : IDisposable
     string ReadString() => Encoding.UTF8.GetString(ReadBytes(Len(ReadU32(), 64 << 10)));
 
     /// <summary>A length sent by the server, refused above <paramref name="max"/> (no multi-gigabyte allocations).</summary>
-    static int Len(uint v, int max) => v <= (uint)max ? (int)v : throw new Exception($"Сервер прислал слишком большой блок ({v} байт)");
+    static int Len(uint v, int max) => v <= (uint)max ? (int)v : throw new Exception(L.F("Сервер прислал слишком большой блок ({0} байт)", v));
 
     static void CheckSize(int w, int h)
     {
         if (w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > 64L << 20)
-            throw new Exception($"Недопустимый размер экрана VNC: {w}x{h}");
+            throw new Exception(L.F("Недопустимый размер экрана VNC: {0}x{1}", w, h));
     }
     static byte[] BE16(int v) => new[] { (byte)(v >> 8), (byte)v };
     static byte[] BE32(int v) => new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v };
@@ -423,7 +423,7 @@ public class VncView : SessionView
         _scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = BackColor };
         _canvas = new VncCanvas(this) { BackColor = BackColor };
         _scroll.Controls.Add(_canvas);
-        _msg = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gainsboro, Font = new Font("Segoe UI", 11f), Text = "Не подключено. Двойной щелчок — подключить." };
+        _msg = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gainsboro, Font = new Font("Segoe UI", 11f), Text = L.T("Не подключено. Двойной щелчок — подключить.") };
         _msg.DoubleClick += (_, _) => Connect();
         Controls.Add(_scroll); Controls.Add(_msg);
         _msg.BringToFront();
@@ -447,7 +447,7 @@ public class VncView : SessionView
         if (State is ConnState.Connecting or ConnState.Connected) return;
         if (_authError == null && !Vault.Prepare(Info)) return;
         SetState(ConnState.Connecting);
-        _msg.Text = $"Подключение к {Info.Host}:{Info.Port}…"; _msg.Visible = true; _msg.BringToFront();
+        _msg.Text = L.F("Подключение к {0}:{1}…", Info.Host, Info.Port); _msg.Visible = true; _msg.BringToFront();
         var rfb = new RfbClient();
         rfb.Updated += r => { lock (_dirtyLock) _dirty = _dirty.IsEmpty ? r : Rectangle.Union(_dirty, r); };
         rfb.Resized += () => UI(RebuildBitmap);
@@ -469,11 +469,11 @@ public class VncView : SessionView
         {
             rfb.Dispose();
             SetState(ConnState.Disconnected);
-            _msg.Text = "Ошибка: " + ex.Message + "\n\nДвойной щелчок — переподключить.";
-            if (ex.Message.Contains("парол", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("аутентиф", StringComparison.OrdinalIgnoreCase))
+            _msg.Text = L.T("Ошибка: ") + ex.Message + L.T("\n\nДвойной щелчок — переподключить.");
+            if (ex.Message.Contains("парол", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("аутентиф", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("authentic", StringComparison.OrdinalIgnoreCase))
             {
                 Info.RuntimePassword = null;
-                _authError = "Сервер VNC отклонил пароль.";
+                _authError = L.T("Сервер VNC отклонил пароль.");
                 BeginInvoke(Connect);
             }
             return;
@@ -517,7 +517,7 @@ public class VncView : SessionView
     void OnClosed(string reason)
     {
         SetState(ConnState.Disconnected);
-        _msg.Text = "Отключено: " + reason + "\n\nДвойной щелчок — переподключить.";
+        _msg.Text = L.T("Отключено: ") + reason + L.T("\n\nДвойной щелчок — переподключить.");
         _msg.Visible = true; _msg.BringToFront();
     }
 
@@ -525,7 +525,7 @@ public class VncView : SessionView
     {
         var r = _rfb; _rfb = null;
         r?.Dispose();
-        if (State is ConnState.Connected or ConnState.Connecting) OnClosed("пользователем");
+        if (State is ConnState.Connected or ConnState.Connecting) OnClosed(L.T("пользователем"));
     }
 
     public override void FocusSession() => _canvas.Focus();

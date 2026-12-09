@@ -37,7 +37,7 @@ public class TelnetBackend : ITerminalBackend
     {
         _cols = cols; _rows = rows;
         _tcp = new TcpClient();
-        if (!_tcp.ConnectAsync(_host, _port).Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("Таймаут подключения");
+        if (!_tcp.ConnectAsync(_host, _port).Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException(L.T("Таймаут подключения"));
         _tcp.NoDelay = true;
         _ns = _tcp.GetStream();
         new Thread(ReadLoop) { IsBackground = true, Name = "telnet" }.Start();
@@ -86,7 +86,7 @@ public class TelnetBackend : ITerminalBackend
             }
         }
         catch (Exception ex) { if (!_closed) { _closed = true; Closed?.Invoke(ex.Message); } return; }
-        if (!_closed) { _closed = true; Closed?.Invoke("Соединение закрыто удалённой стороной"); }
+        if (!_closed) { _closed = true; Closed?.Invoke(L.T("Соединение закрыто удалённой стороной")); }
     }
 
     void Send(params byte[] b) { try { lock (this) _ns.Write(b, 0, b.Length); } catch { } }
@@ -164,7 +164,7 @@ public class SerialBackend : ITerminalBackend
                 }
             }
             catch (Exception ex) { if (!_closed) { _closed = true; Closed?.Invoke(ex.Message); } return; }
-            if (!_closed) { _closed = true; Closed?.Invoke("Порт закрыт"); }
+            if (!_closed) { _closed = true; Closed?.Invoke(L.T("Порт закрыт")); }
         }) { IsBackground = true, Name = "serial" }.Start();
     }
 
@@ -211,7 +211,7 @@ public class ConPtyBackend : ITerminalBackend
         {
             var err = new Win32Exception();
             DeleteProcThreadAttributeList(si.lpAttributeList); Marshal.FreeHGlobal(si.lpAttributeList);
-            throw new Exception($"Не удалось запустить «{_cmd}»: {err.Message}");
+            throw new Exception(L.F("Не удалось запустить «{0}»: {1}", _cmd, err.Message));
         }
         DeleteProcThreadAttributeList(si.lpAttributeList); Marshal.FreeHGlobal(si.lpAttributeList);
         _hProcess = pi.hProcess; _hThread = pi.hThread; ProcessId = pi.dwProcessId;
@@ -238,7 +238,7 @@ public class ConPtyBackend : ITerminalBackend
             WaitForSingleObject(_hProcess, -1);
             GetExitCodeProcess(_hProcess, out var code);
             Thread.Sleep(150);
-            if (!_closed) { _closed = true; ClosePc(); Closed?.Invoke($"Процесс завершён (код {code})"); }
+            if (!_closed) { _closed = true; ClosePc(); Closed?.Invoke(L.F("Процесс завершён (код {0})", code)); }
         }) { IsBackground = true, Name = "conpty-wait" }.Start();
     }
 
