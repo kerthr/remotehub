@@ -146,7 +146,7 @@ Starting with 2.6.4, RemoteHub tells us once a day that it is in use, so we know
 - **How to turn it off**: the "Don't send" button in the notice, or Help → clear "Send anonymous statistics", or `"Telemetry": false` in `settings.json`. Then the program never contacts that address.
 - Error reports are not affected: they are still made only by the button and stay on your PC.
 
-Full policy: [fr-services.pro/remotehub/privacy](https://fr-services.pro/remotehub/privacy).
+Full policy: [fr-services.pro/remotehub/privacy](https://fr-services.pro/remotehub/privacy). The server code is in [`site/`](site/).
 
 ### Building from source
 
@@ -172,6 +172,7 @@ The MSI is written to `Installer\out`.
 | `RemoteHub-Native` | current version (2.x): own terminal emulator, no WebView. Detailed description (Russian) in [RemoteHub-Native/README.md](RemoteHub-Native/README.md) |
 | `RemoteHub` | first version (1.0) on WebView2 and xterm.js. No longer developed |
 | `Installer` | WiX installer project and MSI build script |
+| `site` | the fr-services.pro/remotehub site: landing page, privacy policy, statistics endpoint and page; `site/deploy.sh` puts it on the server |
 
 ### Contact
 
@@ -327,7 +328,7 @@ RemoteHub может брать логины, пароли и SSH-ключи и�
 - **Как отключить**: кнопка «Не отправлять» в уведомлении, или Помощь → снять галочку «Отправлять анонимную статистику», или `"Telemetry": false` в `settings.json`. После этого программа к этому адресу не обращается.
 - Отчёт об ошибке это не меняет: он по-прежнему создаётся только по кнопке и остаётся на вашем ПК.
 
-Полная политика: [fr-services.pro/remotehub/privacy](https://fr-services.pro/remotehub/privacy).
+Полная политика: [fr-services.pro/remotehub/privacy](https://fr-services.pro/remotehub/privacy). Код сервера — в папке [`site/`](site/).
 
 ### Сборка из исходников
 
@@ -353,6 +354,7 @@ powershell -ExecutionPolicy Bypass -File Installer\build-installer.ps1
 | `RemoteHub-Native` | текущая версия (2.x): свой эмулятор терминала, без WebView. Подробное описание в [RemoteHub-Native/README.md](RemoteHub-Native/README.md) |
 | `RemoteHub` | первая версия (1.0) на WebView2 и xterm.js. Больше не развивается |
 | `Installer` | WiX-проект установщика и скрипт сборки MSI |
+| `site` | сайт fr-services.pro/remotehub: лендинг, политика обработки данных, приём и страница статистики; `site/deploy.sh` выкладывает его на сервер |
 
 ### Контакты
 
