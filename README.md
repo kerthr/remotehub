@@ -1,6 +1,6 @@
 # RemoteHub
 
-[English](#english) · [Русский](#русский)
+[English](#english) · [Русский](#русский) · ✉️ [it@fr-services.pro](mailto:it@fr-services.pro)
 
 ## English
 
@@ -72,6 +72,10 @@ The MSI is written to `Installer\out`.
 | `RemoteHub-Native` | current version (2.x): own terminal emulator, no WebView. Detailed description (Russian) in [RemoteHub-Native/README.md](RemoteHub-Native/README.md) |
 | `RemoteHub` | first version (1.0) on WebView2 and xterm.js. No longer developed |
 | `Installer` | WiX installer project and MSI build script |
+
+### Contact
+
+Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mailto:it@fr-services.pro). You can also open an [issue](https://github.com/kerthr/remotehub/issues).
 
 ### License
 
@@ -149,6 +153,10 @@ powershell -ExecutionPolicy Bypass -File Installer\build-installer.ps1
 | `RemoteHub-Native` | текущая версия (2.x): свой эмулятор терминала, без WebView. Подробное описание в [RemoteHub-Native/README.md](RemoteHub-Native/README.md) |
 | `RemoteHub` | первая версия (1.0) на WebView2 и xterm.js. Больше не развивается |
 | `Installer` | WiX-проект установщика и скрипт сборки MSI |
+
+### Контакты
+
+Претензии, предложения, сообщения об ошибках и всё остальное: [it@fr-services.pro](mailto:it@fr-services.pro). Можно также создать [issue](https://github.com/kerthr/remotehub/issues).
 
 ### Лицензия
 
