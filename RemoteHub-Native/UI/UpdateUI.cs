@@ -47,7 +47,7 @@ static class UpdateUI
             {
                 Caption = L.T("Обновления"), Icon = TaskDialogIcon.ShieldSuccessGreenBar,
                 Heading = L.T("У вас последняя версия"),
-                Text = L.F("Установлена версия {0}.", Updater.Current) + (r != null ? L.F(" Последняя на GitHub: {0}.", r.Version) : ""),
+                Text = L.F("Установлена версия {0}.", Updater.Display) + (r != null ? L.F(" Последняя на GitHub: {0}.", r.Version) : ""),
             });
             return;
         }

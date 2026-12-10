@@ -22,7 +22,7 @@ internal static class Program
 
         Store.Load();
         L.Init(Store.Settings.Language);
-        Diag.Info("app", $"RemoteHub {Updater.Current} started, language {L.Lang}");
+        Diag.Info("app", $"RemoteHub {Updater.Current} build {Updater.BuildNumber} started, language {L.Lang}");
         Store.Root.Name = L.T("Все сессии");   // set while loading, before the language was known
         if (!Store.Settings.HostTagsDone)
         {

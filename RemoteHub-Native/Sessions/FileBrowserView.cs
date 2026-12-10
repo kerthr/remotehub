@@ -19,6 +19,8 @@ public class FilePane : UserControl, IThemed
     int _sortCol; bool _sortDesc;
 
     public event Action<FsItem> ItemOpened;
+    /// <summary>The pane now shows another folder.</summary>
+    public event Action PathChanged;
     public event Action TransferRequested;
     public event Action<List<FsItem>, FilePane> ItemsDropped;
     public event Action<string[]> FilesDroppedFromExplorer;
@@ -68,13 +70,13 @@ public class FilePane : UserControl, IThemed
         _path = new ToolStripTextBox { AutoSize = false, Width = 300 };
         _path.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await Navigate(_path.Text); } };
         _bar.Items.Add(_caption);
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Up), async (_, _) => await Up()) { ToolTipText = L.T("Вверх (Backspace)") });
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Home), async (_, _) => await Navigate(HomePath)) { ToolTipText = L.T("Домой") });
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Refresh), async (_, _) => await Refresh()) { ToolTipText = L.T("Обновить (F5)") });
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.NewFolder), async (_, _) => await NewFolder()) { ToolTipText = L.T("Новая папка (F7)") });
-        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Delete), async (_, _) => await DeleteSelected()) { ToolTipText = L.T("Удалить (Del)") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Up), async (_, _) => await Up()) { Tag = Icons.Up, ToolTipText = L.T("Вверх (Backspace)") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Home), async (_, _) => await Navigate(HomePath)) { Tag = Icons.Home, ToolTipText = L.T("Домой") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Refresh), async (_, _) => await Refresh()) { Tag = Icons.Refresh, ToolTipText = L.T("Обновить (F5)") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.NewFolder), async (_, _) => await NewFolder()) { Tag = Icons.NewFolder, ToolTipText = L.T("Новая папка (F7)") });
+        _bar.Items.Add(new ToolStripButton(null, Icons.Tool(Icons.Delete), async (_, _) => await DeleteSelected()) { Tag = Icons.Delete, ToolTipText = L.T("Удалить (Del)") });
         _bar.Items.Add(new ToolStripButton(remote ? L.T("Скачать") : L.T("Загрузить"), Icons.Tool(remote ? Icons.Download : Icons.Upload), (_, _) => TransferRequested?.Invoke())
-        { ToolTipText = remote ? L.T("Скачать выделенное в левую панель (F5 в другой панели)") : L.T("Загрузить выделенное на сервер"), DisplayStyle = ToolStripItemDisplayStyle.ImageAndText });
+        { Tag = remote ? Icons.Download : Icons.Upload, ToolTipText = remote ? L.T("Скачать выделенное в левую панель (F5 в другой панели)") : L.T("Загрузить выделенное на сервер"), DisplayStyle = ToolStripItemDisplayStyle.ImageAndText });
         _pathBar = new ToolStrip { Dock = DockStyle.Top, GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(2, 0, 2, 2) };
         _pathBar.Items.Add(_path);
         _pathBar.Resize += (_, _) => FitPath();
@@ -87,7 +89,12 @@ public class FilePane : UserControl, IThemed
 
     void FitPath() => _path.Width = Math.Max(100, _pathBar.ClientSize.Width - 10);
 
-    public void ApplyTheme() { List.BackColor = Theme.Panel; List.ForeColor = Theme.Text; }
+    public void ApplyTheme()
+    {
+        List.BackColor = Theme.Panel; List.ForeColor = Theme.Text;
+        // the glyphs are drawn in the text colour: redraw them when the theme changes
+        foreach (ToolStripItem it in _bar.Items) if (it.Tag is string g) it.Image = Icons.Tool(g);
+    }
 
     public List<FsItem> Selected() => List.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag).OfType<FsItem>().ToList();
 
@@ -96,11 +103,21 @@ public class FilePane : UserControl, IThemed
         try
         {
             var items = await _lister(path);
+            bool moved = CurrentPath != path;
             _items = items; CurrentPath = path;
+            if (moved) PathChanged?.Invoke();
             _path.Text = path.Length == 0 ? L.T("Этот компьютер") : path;
             Fill();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, L.T("Ошибка"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex)
+        {
+            // the address box goes back to the folder still shown
+            _path.Text = CurrentPath.Length == 0 ? L.T("Этот компьютер") : CurrentPath;
+            var msg = ex is DirectoryNotFoundException or FileNotFoundException or Renci.SshNet.Common.SftpPathNotFoundException ? L.F("Папка не найдена: {0}", path)
+                    : ex is UnauthorizedAccessException or Renci.SshNet.Common.SftpPermissionDeniedException ? L.F("Нет доступа к папке: {0}", path)
+                    : ex.Message;
+            MessageBox.Show(FindForm(), msg, L.T("Ошибка"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     public new Task Refresh() => Navigate(CurrentPath);
@@ -222,7 +239,9 @@ public class FileBrowserView : SessionView, IThemed
         _progressLabel = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Text = L.T("Готово") };
         var cancelBtn = new Button { Text = L.T("Отмена"), Dock = DockStyle.Right, Width = 70 };
         cancelBtn.Click += (_, _) => { _cancel.Cancel(); Log(L.T("Отмена передачи…")); };
-        pp.Controls.Add(_progressLabel); pp.Controls.Add(_progress); pp.Controls.Add(cancelBtn);
+        _syncBtn = new Button { Text = L.T("Синхронизировать…"), Dock = DockStyle.Left, AutoSize = true, Image = Icons.Tool(Icons.Refresh), TextImageRelation = TextImageRelation.ImageBeforeText };
+        _syncBtn.Click += (_, _) => SyncFolders();
+        pp.Controls.Add(_progressLabel); pp.Controls.Add(_syncBtn); pp.Controls.Add(_progress); pp.Controls.Add(cancelBtn);
         _log = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 8.5f) };
         bottom.Controls.Add(_log); bottom.Controls.Add(pp);
 
@@ -249,7 +268,10 @@ public class FileBrowserView : SessionView, IThemed
         _log.BackColor = Theme.Panel; _log.ForeColor = Theme.Text;
         _progressLabel.ForeColor = Theme.Text;
         _split.BackColor = Theme.Border;
+        if (_syncBtn != null) _syncBtn.Image = Icons.Tool(Icons.Refresh);
     }
+
+    Button _syncBtn;
 
     void WirePanes()
     {
@@ -273,7 +295,8 @@ public class FileBrowserView : SessionView, IThemed
         _remote.MkdirAction = p => RunFs(() => { _fs.Mkdir(p); return true; });
         _remote.DeleteAction = p => RunFs(() => { _fs.Delete(_remote.FindItem(p.Split('/').Last()) ?? new FsItem { FullPath = p }); Log(L.T("Удалено: ") + p); return true; });
         _remote.RenameAction = (it, n) => RunFs(() => { _fs.Rename(it.FullPath, RPath.Combine(RPath.Parent(it.FullPath), n)); return true; });
-        _remote.ItemOpened += EditRemote;
+        _remote.ItemOpened += it => EditRemote(it);
+        _remote.PathChanged += UpdateStatus;      // the status bar showed the first folder only
         _remote.TransferRequested += () => DownloadItems(_remote.Selected());
         _remote.ItemsDropped += (items, _) => UploadItems(items.Select(i => i.FullPath).ToArray());
         _remote.FilesDroppedFromExplorer += UploadItems;
@@ -281,6 +304,8 @@ public class FileBrowserView : SessionView, IThemed
         {
             m.Items.Add(L.T("Скачать"), Icons.Tool(Icons.Download), (_, _) => DownloadItems(_remote.Selected()));
             m.Items.Add(L.T("Открыть / редактировать"), Icons.Tool(Icons.Edit), (_, _) => { foreach (var i in _remote.Selected().Where(i => !i.IsDir)) EditRemote(i); });
+            m.Items.Add(L.F("Открыть в редакторе ({0})", EditorName()), null, (_, _) => { foreach (var i in _remote.Selected().Where(i => !i.IsDir)) EditRemote(i, true); });
+            m.Items.Add(L.T("Выбрать текстовый редактор…"), null, (_, _) => ChooseEditor());
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(L.T("Переименовать\tF2"), Icons.Tool(Icons.Rename), (_, _) => { if (_remote.List.SelectedItems.Count > 0) _remote.List.SelectedItems[0].BeginEdit(); });
             m.Items.Add(L.T("Права доступа (chmod)…"), Icons.Tool(Icons.Lock), async (_, _) => await Chmod());
@@ -332,6 +357,7 @@ public class FileBrowserView : SessionView, IThemed
         if (State is ConnState.Connecting or ConnState.Connected) return;
         var s = Info;
         if (_authError == null && !Vault.Prepare(s)) return;
+        if (s.Protocol is Protocol.SFTP or Protocol.SSH && !Vault.PrepareJumps(s)) return;
         bool needs = s.Protocol is Protocol.SFTP or Protocol.SSH
             ? string.IsNullOrWhiteSpace(s.Username) || (!s.UseKey && !s.UseAgent && s.RuntimeKeyText == null && string.IsNullOrEmpty(s.EffectivePassword()))
             : !string.IsNullOrEmpty(s.Username) && s.Username != "anonymous" && string.IsNullOrEmpty(s.EffectivePassword());
@@ -394,6 +420,86 @@ public class FileBrowserView : SessionView, IThemed
             _overlayText.Text = L.T("Отключено. Двойной щелчок — переподключить.");
             _overlay.Visible = true; _overlay.BringToFront();
         }
+    }
+
+    // ---------------------------------------------------------- folder sync
+
+    void SyncFolders()
+    {
+        if (_fs == null || State != ConnState.Connected) { MessageBox.Show(FindForm(), L.T("Нет соединения"), L.T("Синхронизация папок")); return; }
+        var lroot = _local.CurrentPath; var rroot = _remote.CurrentPath;
+        if (string.IsNullOrEmpty(lroot) || !Directory.Exists(lroot))
+        {
+            MessageBox.Show(FindForm(), L.T("Откройте слева локальную папку, а справа — папку на сервере, которые нужно синхронизировать."), L.T("Синхронизация папок"));
+            return;
+        }
+        bool winServer = _fs is FtpFs;   // FTP servers on Windows ignore case; SFTP is treated as case-sensitive
+        using var d = new FolderSyncDialog(lroot, rroot, (up, del, ct) => RunFs(() =>
+        {
+            var l = FolderSync.ScanLocal(lroot, ct);
+            var r = FolderSync.ScanRemote(_fs, rroot, ct);
+            return up ? FolderSync.Plan(l, r, del, winServer) : FolderSync.Plan(r, l, del, true);
+        }));
+        if (d.ShowDialog(FindForm()) != DialogResult.OK || d.Steps == null) return;
+        var steps = d.Steps; bool upload = d.Upload;
+        _cancel = new CancellationTokenSource();
+        var ct = _cancel.Token;
+        _queue.Add(() =>
+        {
+            int ok = 0, failed = 0;
+            foreach (var s in steps)
+            {
+                if (ct.IsCancellationRequested) { Log(L.T("Синхронизация отменена.")); break; }
+                var rp = RPath.Combine(rroot, s.Rel);
+                var lp = LocalSyncPath(lroot, s.Rel);
+                try
+                {
+                    if (lp == null) throw new InvalidOperationException(L.T("недопустимое имя"));
+                    switch (s.Kind)
+                    {
+                        case FolderSync.Kind.MakeDir:
+                            if (upload) _fs.Mkdir(rp); else Directory.CreateDirectory(lp);
+                            break;
+                        case FolderSync.Kind.Delete:
+                            if (upload) _fs.Delete(new FsItem { FullPath = rp, Name = s.Rel.Split('/').Last(), IsDir = s.IsDir });
+                            else if (s.IsDir) { if (Directory.Exists(lp) && !Directory.EnumerateFileSystemEntries(lp).Any()) Directory.Delete(lp); }
+                            else File.Delete(lp);
+                            Log(L.T("Удалено: ") + s.Rel);
+                            break;
+                        default:
+                            var sw = Stopwatch.StartNew();
+                            if (upload)
+                            {
+                                using var fs = new CancellableStream(File.OpenRead(lp), ct);
+                                _fs.Upload(fs, rp, done => Progress("↑ " + s.Rel, done, s.Size, sw));
+                            }
+                            else
+                            {
+                                Directory.CreateDirectory(Path.GetDirectoryName(lp)!);
+                                using (var fs = new CancellableStream(File.Create(lp), ct))
+                                    _fs.Download(rp, fs, done => Progress("↓ " + s.Rel, done, s.Size, sw));
+                                try { if (s.Time > DateTime.MinValue) File.SetLastWriteTime(lp, s.Time); } catch { }
+                            }
+                            break;
+                    }
+                    ok++;
+                }
+                catch (OperationCanceledException) { Log(L.T("Синхронизация отменена.")); break; }
+                catch (Exception ex) { failed++; Log($"{s.Rel}: {ex.Message}"); }
+            }
+            Log(L.F("Синхронизация: выполнено {0}, ошибок {1}.", ok, failed));
+            Done(failed == 0 ? L.T("Готово") : L.T("Готово с ошибками"));
+            UI(async () => { await _local.Refresh(); await _remote.Refresh(); });
+        });
+    }
+
+    /// <summary>Local path for a relative path from the server; null if a name would leave the folder.</summary>
+    static string LocalSyncPath(string root, string rel)
+    {
+        var parts = rel.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(SafeName).ToArray();
+        if (parts.Length == 0) return null;
+        var p = Path.Combine(new[] { root }.Concat(parts).ToArray());
+        return IsInside(p, root) ? p : null;
     }
 
     // ---------------------------------------------------------- transfers
@@ -552,8 +658,44 @@ public class FileBrowserView : SessionView, IThemed
         catch { }
     }
 
-    /// <summary>Download to temp, open with the default app, upload back on save.</summary>
-    void EditRemote(FsItem item)
+    /// <summary>The editor from the settings, or the first one found: VS Code, Notepad++, Notepad.</summary>
+    static string EditorPath()
+    {
+        var set = Store.Settings.TextEditor;
+        if (!string.IsNullOrWhiteSpace(set) && File.Exists(Environment.ExpandEnvironmentVariables(set))) return Environment.ExpandEnvironmentVariables(set);
+        var la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        foreach (var c in new[]
+        {
+            Path.Combine(la, "Programs", "Microsoft VS Code", "Code.exe"),
+            Path.Combine(pf, "Microsoft VS Code", "Code.exe"),
+            Path.Combine(pf, "Notepad++", "notepad++.exe"),
+        })
+            if (File.Exists(c)) return c;
+        return "notepad.exe";
+    }
+
+    static string EditorName()
+    {
+        var p = EditorPath();
+        return p.EndsWith("Code.exe", StringComparison.OrdinalIgnoreCase) ? "VS Code"
+             : p.EndsWith("notepad++.exe", StringComparison.OrdinalIgnoreCase) ? "Notepad++"
+             : Path.GetFileNameWithoutExtension(p);
+    }
+
+    void ChooseEditor()
+    {
+        using var d = new OpenFileDialog { Filter = L.T("Программы|*.exe"), Title = L.T("Текстовый редактор для файлов с сервера") };
+        var cur = EditorPath();
+        if (File.Exists(cur)) d.InitialDirectory = Path.GetDirectoryName(cur);
+        if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+        Store.Settings.TextEditor = d.FileName;
+        Store.SaveSettings();
+        Log(L.F("Текстовый редактор: {0}", d.FileName));
+    }
+
+    /// <summary>Download to temp, open with the default app (or the text editor), upload back on save.</summary>
+    void EditRemote(FsItem item, bool inEditor = false)
     {
         if (_fs == null) return;
         var dir = Path.Combine(TempRoot, Info.Id, Guid.NewGuid().ToString("N")[..8]);
@@ -574,6 +716,12 @@ public class FileBrowserView : SessionView, IThemed
                         L.T("Если его запустить, он выполнится на ЭТОМ компьютере с вашими правами.\n\nЗапустить? («Нет» — открыть как текст в Блокноте)"),
                         L.T("Запустить"), L.T("Нет"), defaultNo: true);
                     if (asText) Process.Start("notepad.exe", $"\"{lp}\"");
+                    else if (inEditor)
+                    {
+                        var psi = new ProcessStartInfo(EditorPath()) { UseShellExecute = false };
+                        psi.ArgumentList.Add(lp);
+                        try { Process.Start(psi); } catch { Process.Start("notepad.exe", $"\"{lp}\""); }
+                    }
                     else
                     {
                         try { Process.Start(new ProcessStartInfo(lp) { UseShellExecute = true }); }
@@ -581,6 +729,8 @@ public class FileBrowserView : SessionView, IThemed
                     }
                     var w = new FileSystemWatcher(dir, Path.GetFileName(lp)) { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size, EnableRaisingEvents = true };
                     DateTime last = DateTime.MinValue;
+                    // what the server had when we downloaded / last uploaded: someone else's change is not overwritten silently
+                    var known = (time: item.Modified, size: item.Size);
                     w.Changed += (_, _) =>
                     {
                         if ((DateTime.Now - last).TotalSeconds < 1.5) return;
@@ -590,8 +740,18 @@ public class FileBrowserView : SessionView, IThemed
                             Thread.Sleep(400);
                             try
                             {
-                                using var fs = new FileStream(lp, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                                _fs?.Upload(fs, item.FullPath, _ => { });
+                                var now = RemoteStat(item);
+                                if (now != null && ((now.Modified - known.time).Duration().TotalSeconds > 2 || now.Size != known.size))
+                                {
+                                    bool overwrite = Dialogs.InvokeUI(() => Dialogs.Confirm(L.T("Файл изменён на сервере"),
+                                        L.F("«{0}» изменили на сервере после того, как вы его открыли ({1:dd.MM HH:mm:ss}).\n\nЗаписать вашу версию поверх?", item.FullPath, now.Modified),
+                                        L.T("Записать поверх"), L.T("Не записывать"), defaultNo: true, onTop: true));
+                                    if (!overwrite) { Log(L.F("Не сохранено (файл изменён на сервере): {0}", item.FullPath)); return; }
+                                }
+                                using (var fs = new FileStream(lp, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                                    _fs?.Upload(fs, item.FullPath, _ => { });
+                                var after = RemoteStat(item);
+                                if (after != null) known = (after.Modified, after.Size);
                                 Log(L.F("Изменения сохранены на сервер: {0}", item.FullPath));
                             }
                             catch (Exception ex) { Log(L.T("Не удалось сохранить на сервер: ") + ex.Message); }
@@ -603,6 +763,13 @@ public class FileBrowserView : SessionView, IThemed
             }
             catch (Exception ex) { Log(L.T("Ошибка: ") + ex.Message); Done(L.T("Ошибка")); }
         });
+    }
+
+    /// <summary>Current size/time of a remote file (from its folder listing), or null. Runs on the worker.</summary>
+    FsItem RemoteStat(FsItem item)
+    {
+        try { return _fs?.List(RPath.Parent(item.FullPath)).FirstOrDefault(x => x.Name == item.Name); }
+        catch { return null; }
     }
 
     async Task Chmod()

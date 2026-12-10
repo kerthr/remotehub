@@ -9,7 +9,7 @@
 
 A connection manager for Windows in the spirit of Xshell / MobaXterm: SSH, Telnet, RDP, VNC, SFTP, FTP/FTPS, serial port and local consoles in tabs of a single window. The interface is in English or Russian.
 
-**[Download the latest version (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [Changelog (Russian)](CHANGELOG.md) · [Privacy policy](https://fr-services.pro/remotehub/privacy?lang=en)
+**[Download the latest version (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [User guide (wiki, Russian)](https://fr-services.pro/remotehub/wiki/) · [Changelog (Russian)](CHANGELOG.md) · [Privacy policy](https://fr-services.pro/remotehub/privacy?lang=en)
 
 ### Screenshots
 
@@ -36,11 +36,20 @@ Dark theme, Russian interface: panes arranged by dragging tabs.
 Also:
 
 - **Xshell-style panes.** Drag a tab to the edge of a pane and it opens next to it. Ready-made layouts: 2 × 2, 3 × 3, 4 × 4, one big pane with two small ones on the left or right, and more. Splitters are moved with the mouse, the layout is remembered.
+- **Quick search** (Ctrl+Shift+K): type a few letters of a name, host or user and press Enter. Shift+Enter opens SFTP, Ctrl+Enter the properties; an address typed in connects directly.
+- **Jump host:** a session can go through another SSH session ("Via server" in the properties), up to 4 hops, for SSH, SFTP, RDP and VNC.
+- **Snippets with variables** (Tools → Snippets, Ctrl+Shift+J to run): `{host}`, `{user}`, `{port}`, `{name}` and `{?Question}` asked before sending; to the current tab or to all terminals.
+- **SSH keys:** create an Ed25519 or RSA key, save it to Bitwarden as an SSH key item (or to a file) and install it on a server like ssh-copy-id.
+- **Output highlighting:** regex rules colour words like error / warning / ok in every terminal (Tools → Output highlighting).
+- **SFTP:** remote files open in any text editor and are uploaded on save, with a warning if the file changed on the server meanwhile; folder synchronization in either direction with a preview.
+- **WSL, Docker and Kubernetes:** pick a WSL distribution, a running container or a pod and open a shell in it, or save it as a session.
 - Typing into all terminals at once, a command sending bar, session logging, search in the terminal.
 - DirectWrite rendering: ligatures, colour emoji, OSC 8 links. GDI is kept as a fallback.
 - Status bar: server CPU, RAM, disk and uptime (Linux over SSH, Windows over WinRM/DCOM).
 - Bitwarden / Vaultwarden: logins and passwords via Bitwarden CLI, SSH keys via the SSH agent — see [below](#bitwarden--vaultwarden).
-- Import from Xshell (*.xsh, credential profiles), PuTTY and .rdp; JSON export and import.
+- Import from Xshell (*.xsh, credential profiles), MobaXterm, mRemoteNG, RDCMan, SecureCRT, PuTTY and .rdp; JSON export and import.
+- **Backup:** everything (sessions with passwords, profiles, settings) in one password-encrypted file, restored by replacing or as a separate folder (File → Backup).
+- **Team sessions:** a folder of sessions kept as an encrypted file in a shared place (Nextcloud, OneDrive, a network share); every PC with the file and its password sees the same folder. Saved passwords never go into it.
 - Light and dark theme, 6 terminal colour schemes, full screen mode.
 - English and Russian interface (View → Language).
 - Automatic updates from GitHub releases: the installer is checked against the published SHA-256 before it runs.
@@ -60,6 +69,8 @@ Download `RemoteHub-<version>-x64.msi` from [Releases](https://github.com/kerthr
 ### Security
 
 - Passwords are stored encrypted with Windows DPAPI. A master password can be turned on in addition.
+- App lock (Tools → App lock): the window is covered by a lock screen at start, after idle time, when Windows is locked or with Ctrl+Shift+F12, until the master password is entered. Connections keep running.
+- Backups and team files are encrypted with AES-256-GCM, the key derived from their password with PBKDF2-SHA256 (600 000 rounds).
 - SSH host keys and RDP server certificates are remembered on the first connection. If a key or certificate changes, the program warns you before the password is sent.
 
 ### Bitwarden / Vaultwarden
@@ -191,7 +202,7 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 
 Менеджер подключений для Windows в духе Xshell / MobaXterm: SSH, Telnet, RDP, VNC, SFTP, FTP/FTPS, COM-порт и локальные консоли во вкладках одного окна.
 
-**[Скачать последнюю версию (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [История версий](CHANGELOG.md) · [Политика обработки данных](https://fr-services.pro/remotehub/privacy?lang=ru)
+**[Скачать последнюю версию (MSI)](https://github.com/kerthr/remotehub/releases/latest)** · [Вики: как пользоваться](https://fr-services.pro/remotehub/wiki/) · [История версий](CHANGELOG.md) · [Политика обработки данных](https://fr-services.pro/remotehub/privacy?lang=ru)
 
 ### Скриншоты
 
@@ -218,11 +229,20 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 Ещё:
 
 - **Панели как в Xshell.** Перетащите вкладку к краю панели, и она откроется рядом. Есть готовые раскладки: 2 × 2, 3 × 3, 4 × 4, одна большая и две маленькие слева или справа и другие. Границы двигаются мышью, раскладка сохраняется.
+- **Быстрый поиск** (Ctrl+Shift+K): наберите несколько букв имени, адреса или логина и нажмите Enter. Shift+Enter открывает SFTP, Ctrl+Enter — свойства; введённый адрес подключается сразу.
+- **Jump-сервер:** сессия может идти через другую SSH-сессию («Через сервер» в свойствах), до 4 переходов, для SSH, SFTP, RDP и VNC.
+- **Команды с переменными** (Инструменты → Команды, запуск — Ctrl+Shift+J): `{host}`, `{user}`, `{port}`, `{name}` и `{?Вопрос}`, который спрашивается перед отправкой; в текущую вкладку или во все терминалы.
+- **SSH-ключи:** создание ключа Ed25519 или RSA, сохранение в Bitwarden как SSH-ключ (или в файл) и установка на сервер, как ssh-copy-id.
+- **Подсветка вывода:** правила-регулярки окрашивают слова вроде error / warning / ok во всех терминалах (Инструменты → Подсветка вывода).
+- **SFTP:** файлы с сервера открываются в любом текстовом редакторе и загружаются при сохранении, с предупреждением, если файл тем временем изменили на сервере; синхронизация папок в любую сторону с предпросмотром.
+- **WSL, Docker и Kubernetes:** выберите дистрибутив WSL, запущенный контейнер или под и откройте в нём оболочку или сохраните как сессию.
 - Ввод сразу во все терминалы, панель отправки команд, запись лога, поиск в терминале.
 - Отрисовка через DirectWrite: лигатуры, цветные эмодзи, ссылки OSC 8. GDI оставлен запасным вариантом.
 - Строка состояния: CPU, RAM, диск и uptime сервера (Linux по SSH, Windows по WinRM/DCOM).
 - Bitwarden / Vaultwarden: логины и пароли через Bitwarden CLI, SSH-ключи через SSH-агент.
-- Импорт из Xshell (*.xsh, профили учётных данных), PuTTY и .rdp; экспорт и импорт JSON.
+- Импорт из Xshell (*.xsh, профили учётных данных), MobaXterm, mRemoteNG, RDCMan, SecureCRT, PuTTY и .rdp; экспорт и импорт JSON.
+- **Резервная копия:** всё (сессии с паролями, профили, настройки) в одном файле, зашифрованном паролем; восстановление с заменой или отдельной папкой (Файл → Резервная копия).
+- **Общие сессии команды:** папка сессий хранится зашифрованным файлом в общем месте (Nextcloud, OneDrive, сетевая папка); все ПК с этим файлом и паролем видят одну и ту же папку. Сохранённые пароли туда не попадают.
 - Светлая и тёмная тема, 6 цветовых схем терминала, полноэкранный режим.
 - Русский и английский интерфейс (Вид → Язык).
 - Автообновление из релизов GitHub: установщик сверяется с опубликованной суммой SHA-256 перед запуском.
@@ -242,6 +262,8 @@ Complaints, suggestions, bug reports and anything else: [it@fr-services.pro](mai
 ### Безопасность
 
 - Пароли хранятся зашифрованными через Windows DPAPI. Можно дополнительно включить мастер-пароль.
+- Блокировка программы (Инструменты → Блокировка программы): окно закрывается экраном блокировки при запуске, после простоя, при блокировке Windows или по Ctrl+Shift+F12, пока не введён мастер-пароль. Подключения не рвутся.
+- Резервные копии и общие файлы шифруются AES-256-GCM, ключ получается из их пароля через PBKDF2-SHA256 (600 000 раундов).
 - Ключи SSH-серверов и сертификаты RDP-серверов запоминаются при первом подключении. Если ключ или сертификат сменился, программа предупреждает до отправки пароля.
 
 ### Bitwarden / Vaultwarden

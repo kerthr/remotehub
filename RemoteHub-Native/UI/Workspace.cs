@@ -1034,9 +1034,11 @@ public class TabStrip : Control
             var v = _down; _down = null;
             // to another pane, onto a tab strip, or to a side of a pane / of the work area to split it
             _pane.Owner.RunDockDrag(() => DoDragDrop(v, DragDropEffects.Move));
+            // the drag ran its own message loop: tabs may have moved or closed, the index above is stale
+            return;
         }
         // the session (server) name, not the connection address: tab titles are cut off when there are many
-        var tip = h >= 0 ? TipFor(_layout[h].v) : "";
+        var tip = h >= 0 && h < _layout.Count ? TipFor(_layout[h].v) : "";
         if (_tip.GetToolTip(this) != tip) _tip.SetToolTip(this, tip);
     }
 

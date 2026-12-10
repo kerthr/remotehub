@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using RemoteHub.Core;
 using RemoteHub.UI;
@@ -9,7 +9,7 @@ namespace RemoteHub.Sessions;
 
 public static class SshAuth
 {
-    public static ConnectionInfo Build(SessionInfo s)
+    public static ConnectionInfo Build(SessionInfo s, string viaHost = null, int viaPort = 0)
     {
         var methods = new List<AuthenticationMethod>();
         if (s.UseAgent)
@@ -54,7 +54,7 @@ public static class SshAuth
         methods.Add(kbd);
         if (methods.Count == 1) methods.Insert(0, new NoneAuthenticationMethod(s.Username));
 
-        var ci = new ConnectionInfo(s.Host, s.Port, s.Username, methods.ToArray())
+        var ci = new ConnectionInfo(viaHost ?? s.Host, viaHost != null ? viaPort : s.Port, s.Username, methods.ToArray())
         {
             Timeout = TimeSpan.FromSeconds(20),
             Encoding = Encoding.UTF8
@@ -103,6 +103,7 @@ public class SshBackend : ITerminalBackend
     public SshClient Client { get; private set; }
     ShellStream _shell;
     readonly List<ForwardedPort> _forwards = new();
+    JumpTunnel _jump;
     volatile bool _closed;
     public event Action<byte[], int> Data;
     public event Action<string> Closed;
@@ -112,7 +113,9 @@ public class SshBackend : ITerminalBackend
 
     public void Start(int cols, int rows)
     {
-        Client = new SshClient(SshAuth.Build(_s));
+        _jump = JumpTunnel.Open(_s);
+        if (_jump != null) Info?.Invoke(L.F("Через промежуточный сервер: {0}", _jump.Route));
+        Client = new SshClient(SshAuth.Build(_s, _jump?.Host, _jump?.Port ?? 0));
         SshAuth.AttachHostKeyCheck(Client, _s);
         if (_s.KeepAliveSec > 0) Client.KeepAliveInterval = TimeSpan.FromSeconds(_s.KeepAliveSec);
         Client.ErrorOccurred += (_, e) => Fail(SshAuth.FriendlyError(e.Exception));
@@ -208,6 +211,7 @@ public class SshBackend : ITerminalBackend
         try { _shell?.Dispose(); } catch { }
         try { Client?.Disconnect(); } catch { }
         try { Client?.Dispose(); } catch { }
+        _jump?.Dispose(); _jump = null;
     }
 }
 

@@ -19,8 +19,8 @@ public class SessionTreePanel : UserControl, IThemed
     public event Action<FolderNode> NewSessionRequested;
     public event Action CloseRequested;
     public event Action Changed;
-    public Func<int> PaneCount = () => 1;
-    /// <summary>Runs a session drag (set by the main window to show the docking overlay).</summary>
+    public Func<int> PaneCount = () => 1;
+    /// <summary>Runs a session drag (set by the main window to show the docking overlay).</summary>
     public Action<Func<DragDropEffects>> RunDrag;
 
     public SessionTreePanel()
@@ -47,6 +47,9 @@ public class SessionTreePanel : UserControl, IThemed
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, HideSelection = false, AllowDrop = true, LabelEdit = true,
             ShowLines = true, ShowRootLines = true, FullRowSelect = false, ItemHeight = 20, ImageList = BuildImages()
         };
+        // the system paints an unfocused selection light grey — a white bar in the dark theme
+        Tree.DrawMode = TreeViewDrawMode.OwnerDrawText;
+        Tree.DrawNode += OnDrawNode;
         Tree.NodeMouseDoubleClick += (_, e) => { if (e.Node.Tag is SessionInfo s) ConnectRequested?.Invoke(s, -1); };
         Tree.AfterSelect += (_, _) => ShowProps();
         Tree.KeyDown += OnTreeKey;
@@ -63,12 +66,12 @@ public class SessionTreePanel : UserControl, IThemed
         };
         Tree.AfterExpand += (_, e) => { if (e.Node.Tag is FolderNode f && _search.TextLength == 0) f.Expanded = true; };
         Tree.AfterCollapse += (_, e) => { if (e.Node.Tag is FolderNode f && _search.TextLength == 0) { f.Expanded = false; } };
-        Tree.ItemDrag += (_, e) =>
-        {
-            if (e.Item is not TreeNode n || n.Tag == Store.Root) return;
-            // a session goes through the work area's docking overlay (drop on a pane, its tab strip or a side of it)
-            if (n.Tag is SessionInfo && RunDrag != null) RunDrag(() => DoDragDrop(n, DragDropEffects.Move | DragDropEffects.Copy));
-            else DoDragDrop(n, DragDropEffects.Move | DragDropEffects.Copy);
+        Tree.ItemDrag += (_, e) =>
+        {
+            if (e.Item is not TreeNode n || n.Tag == Store.Root) return;
+            // a session goes through the work area's docking overlay (drop on a pane, its tab strip or a side of it)
+            if (n.Tag is SessionInfo && RunDrag != null) RunDrag(() => DoDragDrop(n, DragDropEffects.Move | DragDropEffects.Copy));
+            else DoDragDrop(n, DragDropEffects.Move | DragDropEffects.Copy);
         };
         Tree.DragOver += OnDragOver;
         Tree.DragDrop += OnDragDrop;
@@ -107,8 +110,20 @@ public class SessionTreePanel : UserControl, IThemed
         var il = new ImageList { ImageSize = new Size(16, 16), ColorDepth = ColorDepth.Depth32Bit };
         il.Images.Add("folder", Icons.FolderIcon());
         il.Images.Add("root", Icons.Glyph(Icons.People, Color.FromArgb(43, 87, 154)));
+        il.Images.Add("team", Icons.Glyph(Icons.People, Color.FromArgb(46, 160, 110)));
         foreach (Protocol p in Enum.GetValues<Protocol>()) il.Images.Add(p.ToString(), Icons.ForProtocol(p));
         return il;
+    }
+
+    void OnDrawNode(object sender, DrawTreeNodeEventArgs e)
+    {
+        if ((e.State & TreeNodeStates.Selected) == 0 || e.Node.IsEditing || e.Bounds.IsEmpty) { e.DrawDefault = true; return; }
+        bool focused = Tree.Focused;
+        var back = focused ? SystemColors.Highlight : Theme.Selected;
+        var fore = focused ? SystemColors.HighlightText : Theme.Text;
+        using (var b = new SolidBrush(back)) e.Graphics.FillRectangle(b, e.Bounds);
+        TextRenderer.DrawText(e.Graphics, e.Node.Text, e.Node.NodeFont ?? Tree.Font, e.Bounds, fore,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
     }
 
     public void ApplyTheme()
@@ -119,6 +134,7 @@ public class SessionTreePanel : UserControl, IThemed
         _top.BackColor = Theme.Window;
         Tree.BackColor = Theme.Panel; Tree.ForeColor = Theme.Text;
         _props.BackColor = Theme.Panel; _props.ForeColor = Theme.Text;
+        _props.GridLines = !Theme.Dark;     // the native grid lines are always light: white stripes in the dark theme
         _search.BackColor = Theme.Input; _search.ForeColor = Theme.Text;
         _split.BackColor = Theme.Border;
         Tree.ImageList = BuildImages();
@@ -159,7 +175,8 @@ public class SessionTreePanel : UserControl, IThemed
     {
         foreach (var sub in f.Folders.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            var n = new TreeNode(sub.Name) { ImageKey = "folder", SelectedImageKey = "folder", Tag = sub };
+            var key = sub.TeamId != null ? "team" : "folder";
+            var n = new TreeNode(sub.Name) { ImageKey = key, SelectedImageKey = key, Tag = sub, ToolTipText = sub.TeamId != null ? L.T("Общие сессии команды (зашифрованный файл)") : null };
             AddFolder(n, sub);
             node.Nodes.Add(n);
             if (sub.Expanded) n.Expand();
@@ -251,6 +268,7 @@ public class SessionTreePanel : UserControl, IThemed
                 m.Items.Add(sub);
             }
             if (s.Protocol == Protocol.SSH) m.Items.Add(L.T("Открыть SFTP"), Icons.ForProtocol(Protocol.SFTP), (_, _) => SftpRequested?.Invoke(s));
+            if (s.Protocol is Protocol.SSH or Protocol.SFTP) m.Items.Add(L.T("Установить SSH-ключ…"), Icons.Glyph(Icons.Lock, Theme.TextDim), (_, _) => SshKeyDialog.ShowFor(FindForm(), s));
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(L.T("Свойства…\tAlt+Enter"), Icons.Tool(Icons.Settings), (_, _) => EditRequested?.Invoke(s));
             m.Items.Add(L.T("Переименовать\tF2"), Icons.Tool(Icons.Rename), (_, _) => node.BeginEdit());
@@ -309,6 +327,11 @@ public class SessionTreePanel : UserControl, IThemed
         }
         else if (n.Tag is FolderNode f)
         {
+            if (f.TeamId != null)
+            {
+                MessageBox.Show(L.T("Это общая папка команды. Отключить её можно в «Инструменты → Общие сессии команды»."), L.T("Удаление"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             int cnt = f.CountItems();
             if (MessageBox.Show(L.F("Удалить папку «{0}»{1}?", f.Name, (cnt > 0 ? L.F(" и всё её содержимое ({0})", cnt) : "")), L.T("Удаление"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             Store.Root.FindParentOf(f)?.Folders.Remove(f);
@@ -325,7 +348,7 @@ public class SessionTreePanel : UserControl, IThemed
         if (e.Data.GetData(typeof(TreeNode)) is not TreeNode src) { e.Effect = DragDropEffects.None; return; }
         var target = Tree.GetNodeAt(Tree.PointToClient(new Point(e.X, e.Y)));
         var folder = target?.Tag as FolderNode ?? target?.Parent?.Tag as FolderNode;
-        bool ok = folder != null && !(src.Tag is FolderNode sf && sf.Contains(folder));
+        bool ok = folder != null && !(src.Tag is FolderNode sf && (sf.Contains(folder) || sf.TeamId != null));
         e.Effect = ok ? DragDropEffects.Move : DragDropEffects.None;
         if (target != null) Tree.SelectedNode = target;
     }
@@ -344,7 +367,7 @@ public class SessionTreePanel : UserControl, IThemed
         }
         else if (src.Tag is FolderNode f)
         {
-            if (f.Contains(folder)) return;
+            if (f.Contains(folder) || f.TeamId != null) return;
             var old = Store.Root.FindParentOf(f);
             if (old == folder) return;
             old?.Folders.Remove(f); folder.Folders.Add(f);

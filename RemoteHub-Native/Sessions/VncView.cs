@@ -442,10 +442,13 @@ public class VncView : SessionView
         _canvas.Invalidate();
     }
 
+    JumpTunnel _tunnel;
+
     public override async void Connect()
     {
         if (State is ConnState.Connecting or ConnState.Connected) return;
         if (_authError == null && !Vault.Prepare(Info)) return;
+        if (!Vault.PrepareJumps(Info)) return;
         SetState(ConnState.Connecting);
         _msg.Text = L.F("Подключение к {0}:{1}…", Info.Host, Info.Port); _msg.Visible = true; _msg.BringToFront();
         var rfb = new RfbClient();
@@ -463,7 +466,10 @@ public class VncView : SessionView
         }
         try
         {
-            await Task.Run(() => rfb.Connect(Info.Host, Info.Port, Pwd, Info.VncShared));
+            _tunnel?.Dispose(); _tunnel = null;
+            var tunnel = await Task.Run(() => JumpTunnel.Open(Info));
+            _tunnel = tunnel;
+            await Task.Run(() => rfb.Connect(tunnel?.Host ?? Info.Host, tunnel?.Port ?? Info.Port, Pwd, Info.VncShared));
         }
         catch (Exception ex)
         {
@@ -527,6 +533,7 @@ public class VncView : SessionView
     {
         var r = _rfb; _rfb = null;
         r?.Dispose();
+        _tunnel?.Dispose(); _tunnel = null;
         if (State is ConnState.Connected or ConnState.Connecting) OnClosed(L.T("пользователем"));
     }
 
@@ -637,6 +644,7 @@ public class VncView : SessionView
         {
             _repaint.Dispose();
             _rfb?.Dispose(); _rfb = null;
+            _tunnel?.Dispose(); _tunnel = null;
             _bmp?.Dispose();
             if (_pin.IsAllocated) _pin.Free();
         }

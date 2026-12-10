@@ -8,7 +8,7 @@ public static class Dialogs
     {
         using var f = MakeForm(title, 380);
         var lbl = new Label { Text = prompt, AutoSize = true, Location = new Point(12, 12), MaximumSize = new Size(350, 0) };
-        var tb = new TextBox { Location = new Point(12, lbl.Bottom + 28), Width = 350, Text = initial, UseSystemPasswordChar = password };
+        var tb = new TextBox { Location = new Point(12, 12 + LabelHeight(lbl) + 8), Width = 350, Text = initial, UseSystemPasswordChar = password };
         f.Controls.Add(lbl); f.Controls.Add(tb);
         AddButtons(f, tb.Bottom + 14);
         Theme.Apply(f);
@@ -20,14 +20,18 @@ public static class Dialogs
     {
         using var f = MakeForm(L.T("Пароль"), 380);
         var lbl = new Label { Text = prompt, AutoSize = true, Location = new Point(12, 12), MaximumSize = new Size(350, 0) };
-        var tb = new TextBox { Location = new Point(12, 40), Width = 350, UseSystemPasswordChar = true };
-        var cb = new CheckBox { Text = L.T("Сохранить пароль (шифруется для текущего пользователя Windows)"), AutoSize = true, Location = new Point(12, 70), Visible = allowSave };
+        // a long prompt wraps: the field goes under the whole text, not at a fixed height
+        var tb = new TextBox { Location = new Point(12, 12 + LabelHeight(lbl) + 8), Width = 350, UseSystemPasswordChar = true };
+        var cb = new CheckBox { Text = L.T("Сохранить пароль (шифруется для текущего пользователя Windows)"), AutoSize = true, Location = new Point(12, tb.Bottom + 8), Visible = allowSave };
         f.Controls.AddRange(new Control[] { lbl, tb, cb });
-        AddButtons(f, 100);
+        AddButtons(f, (allowSave ? cb.Top + 30 : tb.Bottom + 14));
         Theme.Apply(f);
         f.Shown += (_, _) => tb.Focus();
         return f.ShowDialog(Owner) == DialogResult.OK ? (tb.Text, cb.Checked) : null;
     }
+
+    /// <summary>Height of a wrapping label before it is laid out (AutoSize has not run yet).</summary>
+    static int LabelHeight(Label l) => l.GetPreferredSize(new Size(l.MaximumSize.Width, 0)).Height;
 
     static Form MakeForm(string title, int width) => new()
     {
@@ -87,7 +91,8 @@ public static class Dialogs
     /// <summary>
     /// Yes/no question with custom button texts; thread-safe. With <paramref name="defaultNo"/> Enter answers "no".
     /// </summary>
-    public static bool Confirm(string title, string text, string yesText, string noText, bool defaultNo, bool warning = true) => InvokeUI(() =>
+    /// <param name="onTop">Shown above all windows: for questions that come while the user works in another program (an editor).</param>
+    public static bool Confirm(string title, string text, string yesText, string noText, bool defaultNo, bool warning = true, bool onTop = false) => InvokeUI(() =>
     {
         using var f = MakeForm(title, 500);
         var lbl = new Label { Text = text, AutoSize = true, Location = new Point(12, 12), MaximumSize = new Size(476, 0), Font = new Font("Segoe UI", 9f) };
@@ -103,7 +108,8 @@ public static class Dialogs
         Theme.Apply(f);
         if (warning) lbl.ForeColor = Color.IndianRed;
         var def = defaultNo ? no : yes;
-        f.Shown += (_, _) => def.Focus();
+        f.Shown += (_, _) => { if (onTop) f.Activate(); def.Focus(); };
+        f.TopMost = onTop;
         return f.ShowDialog(Owner) == DialogResult.Yes;
     });
 }

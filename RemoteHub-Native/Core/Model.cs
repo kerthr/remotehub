@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -320,6 +320,8 @@ public class SessionInfo
     public string LocalShell { get; set; } = "powershell.exe";
     public string StartDirectory { get; set; } = "";
     public List<string> Forwards { get; set; } = new();
+    /// <summary>Id of a saved SSH session to go through (jump host / ProxyJump); empty = direct.</summary>
+    public string JumpSessionId { get; set; }
     public bool SysMonitor { get; set; } = true;
     public string TerminalType { get; set; } = "xterm-256color";
 
@@ -416,6 +418,8 @@ public class FolderNode
     public bool Expanded { get; set; } = true;
     public List<FolderNode> Folders { get; set; } = new();
     public List<SessionInfo> Sessions { get; set; } = new();
+    /// <summary>Set on the top folder of an attached team file (never written to sessions.json).</summary>
+    [JsonIgnore] public string TeamId { get; set; }
 
     public IEnumerable<SessionInfo> AllSessions()
     {
@@ -483,6 +487,24 @@ public class AppSettings
     /// <summary>User-changed shortcuts: action id → "Ctrl+Shift+I, Ctrl+F4" ("" = no key).</summary>
     public Dictionary<string, string> Hotkeys { get; set; } = new();
     public int BitwardenLockMinutes { get; set; } = 15;
+
+    /// <summary>Saved commands (Tools → Snippets); variables {host} {user} {port} {name} {?Question}.</summary>
+    public List<Snippet> Snippets { get; set; } = Snippet.Defaults();
+    /// <summary>Colour rules for terminal output (only text the server left in the default colour).</summary>
+    public List<HighlightRule> Highlights { get; set; } = HighlightRule.Defaults();
+    public bool HighlightEnabled { get; set; } = true;
+    /// <summary>Text editor for remote files ("" = found automatically: VS Code, Notepad++, Notepad).</summary>
+    public string TextEditor { get; set; } = "";
+    /// <summary>Last list in File → WSL / Docker / Kubernetes (0, 1, 2).</summary>
+    public int LocalTargetKind { get; set; }
+    /// <summary>Shared session files attached on this PC (Tools → Team sessions).</summary>
+    public List<TeamFile> TeamFiles { get; set; } = new();
+
+    // Whole-window lock (needs the master password)
+    public bool AppLockEnabled { get; set; }
+    public bool AppLockOnStart { get; set; } = true;
+    public int AppLockMinutes { get; set; } = 15;
+    public bool AppLockOnWinLock { get; set; } = true;
 
     // Authentication profiles ↔ Bitwarden
     /// <summary>"off", "manual" or "auto" — when profiles are synced with Bitwarden.</summary>
@@ -665,9 +687,17 @@ public static class Store
     {
         Directory.CreateDirectory(Dir);
         var tmp = SessionsFile + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(Root, JsonOpts));
+        // team folders live in their own encrypted files, not in sessions.json
+        var own = Root.Folders.Any(f => f.TeamId != null)
+            ? new FolderNode { Id = Root.Id, Name = Root.Name, Expanded = Root.Expanded, Sessions = Root.Sessions, Folders = Root.Folders.Where(f => f.TeamId == null).ToList() }
+            : Root;
+        File.WriteAllText(tmp, JsonSerializer.Serialize(own, JsonOpts));
         File.Move(tmp, SessionsFile, true);
+        Team.SaveAll();
     }
+
+    /// <summary>Settings restored from a backup.</summary>
+    public static void ReplaceSettings(AppSettings s) => Settings = s;
 
     public static void SaveSettings()
     {
@@ -686,4 +716,40 @@ public static class Store
         if (Settings.History.Count > 30) Settings.History.RemoveRange(30, Settings.History.Count - 30);
         SaveSettings();
     }
+}
+
+public class Snippet
+{
+    public string Name { get; set; } = "";
+    public string Text { get; set; } = "";
+    /// <summary>Optional group shown in the list ("Docker", "Диагностика"…).</summary>
+    public string Group { get; set; } = "";
+    /// <summary>Press Enter after the text.</summary>
+    public bool Enter { get; set; } = true;
+
+    public static List<Snippet> Defaults() => new()
+    {
+        new() { Group = "Linux", Name = L.T("Место на дисках"), Text = "df -h" },
+        new() { Group = "Linux", Name = L.T("Память"), Text = "free -h" },
+        new() { Group = "Linux", Name = L.T("Самые тяжёлые процессы"), Text = "ps aux --sort=-%mem | head -15" },
+        new() { Group = "Linux", Name = L.T("Журнал службы"), Text = "journalctl -u {?" + L.T("Служба") + "} -n 100 --no-pager" },
+        new() { Group = "Docker", Name = L.T("Контейнеры"), Text = "docker ps -a" },
+        new() { Group = "Docker", Name = L.T("Логи контейнера"), Text = "docker logs --tail 100 {?" + L.T("Контейнер") + "}" },
+    };
+}
+
+public class HighlightRule
+{
+    /// <summary>Regular expression (case-insensitive).</summary>
+    public string Pattern { get; set; } = "";
+    /// <summary>"#RRGGBB".</summary>
+    public string Color { get; set; } = "#E06C75";
+    public bool On { get; set; } = true;
+
+    public static List<HighlightRule> Defaults() => new()
+    {
+        new() { Pattern = @"\b(error|errors|failed|failure|fatal|denied|refused|critical|panic|ошибка|ошибки)\b", Color = "#F05A5A" },
+        new() { Pattern = @"\b(warn|warning|warnings|deprecated|timeout|предупреждение)\b", Color = "#E5B94A" },
+        new() { Pattern = @"\b(ok|success|successful|succeeded|done|passed|active \(running\))\b", Color = "#5FBF6A" },
+    };
 }

@@ -1,4 +1,4 @@
-using System.IO.Ports;
+﻿using System.IO.Ports;
 using RemoteHub.Core;
 
 namespace RemoteHub.UI;
@@ -13,7 +13,7 @@ public class SessionDialog : Form
 
     // General
     TextBox _name, _host_, _desc;
-    ComboBox _proto;
+    ComboBox _proto, _jump;
     NumericUpDown _port;
     // Auth
     TextBox _user, _pass, _keyFile, _keyPass, _domain;
@@ -39,6 +39,7 @@ public class SessionDialog : Form
 
     string _profileId;
     sealed class ProfItem { public string Id, Name; public override string ToString() => Name; }
+    sealed class JumpItem { public string Id, Text; public override string ToString() => Text; }
     // Terminal
     ComboBox _enc, _font, _scheme, _cursor, _termType;
     NumericUpDown _fontSize, _scroll, _keepAlive;
@@ -176,7 +177,10 @@ public class SessionDialog : Form
         };
         _host_ = Row(g, L.T("Хост:"), new TextBox { PlaceholderText = L.T("IP-адрес или имя хоста") });
         _port = Row(g, L.T("Порт:"), Num(0, 65535));
+        _jump = Row(g, L.T("Через сервер:"), Combo());
+        _jump.Width = 320;
         _desc = Row(g, L.T("Описание:"), new TextBox { Multiline = true, Height = 60 });
+        Hint(g, L.T("«Через сервер» — промежуточный SSH-сервер (jump host, как ssh -J): подключение к хосту пойдёт через туннель с него. Работает для SSH, SFTP, RDP и VNC; у промежуточного сервера может быть свой промежуточный."));
         Hint(g, L.T("Протоколы: SSH, Telnet, RDP (встроенный клиент Windows), VNC, SFTP и FTP (двухпанельный файловый менеджер), Local (локальная консоль), Serial (COM-порт)."));
 
         // Auth
@@ -247,13 +251,21 @@ public class SessionDialog : Form
         _keepAlive = Row(t, L.T("Keepalive (сек, 0 = выкл):"), Num(0, 3600));
         _copySel = Wide(t, new CheckBox { Text = L.T("Копировать при выделении"), AutoSize = true });
         _rcPaste = Wide(t, new CheckBox { Text = L.T("Правый клик — вставка (как в PuTTY), иначе контекстное меню"), AutoSize = true });
-        _sysmon = Wide(t, new CheckBox { Text = L.T("Показывать нагрузку сервера в строке состояния (Linux)"), AutoSize = true });
+        _sysmon = Wide(t, new CheckBox { Text = L.T("Показывать нагрузку в строке состояния (Linux-сервер или этот ПК)"), AutoSize = true });
         _startup = Row(t, L.T("Команда после входа:"), new TextBox { Multiline = true, Height = 50 });
 
         // Local shell
         var l = Page(L.T("Локальная оболочка"));
         _shell = Row(l, L.T("Команда:"), EditCombo("powershell.exe", "pwsh.exe", "cmd.exe", "wsl.exe", "ssh.exe user@host", @"C:\Program Files\Git\bin\bash.exe --login -i"));
         _startDir = Row(l, L.T("Рабочая папка:"), new TextBox());
+        var pickTarget = Row(l, "", new Button { Text = L.T("WSL / Docker / Kubernetes…"), AutoSize = true });
+        pickTarget.Click += (_, _) =>
+        {
+            var t = LocalTargetPicker.PickCommand(this);
+            if (t == null) return;
+            _shell.Text = t.Command;
+            if (string.IsNullOrWhiteSpace(_name.Text)) _name.Text = t.Name;
+        };
 
         // Tunnels
         var f = Page(L.T("Туннели SSH"));
@@ -334,6 +346,7 @@ public class SessionDialog : Form
         _host_.Enabled = ProtocolInfo.NeedsHost(p);
         _port.Enabled = ProtocolInfo.NeedsHost(p);
         _domain.Enabled = p == Protocol.RDP;
+        _jump.Enabled = p is Protocol.SSH or Protocol.SFTP or Protocol.RDP or Protocol.VNC;
         _useKey.Enabled = _keyFile.Enabled = _keyPass.Enabled = _useAgent.Enabled = _agentFilter.Enabled = p is Protocol.SSH or Protocol.SFTP;
     }
 
@@ -347,6 +360,17 @@ public class SessionDialog : Form
         Theme.MatchBackground(page, _host.BackColor);
         page.PerformLayout();
         page.Invalidate(true);
+        // WinForms selects the whole text of an editable combo when it is laid out: no blue text in fields without focus
+        if (IsHandleCreated) BeginInvoke(() => Unselect(page));
+    }
+
+    static void Unselect(Control root)
+    {
+        foreach (Control c in root.Controls)
+        {
+            if (c is ComboBox { DropDownStyle: ComboBoxStyle.DropDown } cb && !cb.Focused && cb.IsHandleCreated) cb.SelectionLength = 0;
+            if (c.HasChildren) Unselect(c);
+        }
     }
 
     static void SetCombo(ComboBox c, string value)
@@ -372,6 +396,7 @@ public class SessionDialog : Form
         _useAgent.Checked = s.UseAgent; _agentFilter.Text = s.AgentKeyFilter ?? "";
         // the session's profile must be known before the source switch fills the list
         _profileId = s.CredProfileId;
+        FillJumps(s);
         _credSrc.SelectedIndex = s.CredSource switch { "bitwarden" => 1, "profile" => 2, _ => 0 };
         _bwItemId = s.BitwardenItemId; _bwItem.Text = s.BitwardenItemName ?? "";
         FillProfiles();
@@ -403,6 +428,30 @@ public class SessionDialog : Form
         SetCombo(_parity, s.Parity); SetCombo(_stop, s.StopBits);
     }
 
+    void FillJumps(SessionInfo s)
+    {
+        _jump.Items.Clear();
+        _jump.Items.Add(new JumpItem { Id = null, Text = L.T("(напрямую)") });
+        // any saved SSH session except this one and the ones that already go through it (no loops)
+        bool ThroughThis(SessionInfo x)
+        {
+            var cur = x;
+            for (int i = 0; cur != null && i <= Sessions.JumpTunnel.MaxDepth + 1; i++, cur = Sessions.JumpTunnel.JumpOf(cur))
+                if (cur.Id == s.Id) return true;
+            return false;
+        }
+        foreach (var x in Store.Root.AllSessions().Where(x => x.Protocol == Protocol.SSH && !ThroughThis(x)).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
+            _jump.Items.Add(new JumpItem { Id = x.Id, Text = $"{x.Name}  ({(string.IsNullOrEmpty(x.Username) ? "" : x.Username + "@")}{x.Host})" });
+        _jump.SelectedIndex = 0;
+        for (int i = 1; i < _jump.Items.Count; i++)
+            if (((JumpItem)_jump.Items[i]).Id == s.JumpSessionId) { _jump.SelectedIndex = i; break; }
+        if (_jump.SelectedIndex == 0 && !string.IsNullOrEmpty(s.JumpSessionId))
+        {
+            _jump.Items.Add(new JumpItem { Id = s.JumpSessionId, Text = L.T("(сессия не найдена)") });
+            _jump.SelectedIndex = _jump.Items.Count - 1;
+        }
+    }
+
     bool Commit()
     {
         var p = Enum.Parse<Protocol>(_proto.Text);
@@ -432,6 +481,7 @@ public class SessionDialog : Form
         s.CopyOnSelect = _copySel.Checked; s.RightClickPaste = _rcPaste.Checked; s.SysMonitor = _sysmon.Checked;
         s.StartupCommand = _startup.Text;
         s.LocalShell = string.IsNullOrWhiteSpace(_shell.Text) ? "powershell.exe" : _shell.Text.Trim(); s.StartDirectory = _startDir.Text.Trim();
+        s.JumpSessionId = _jump.Enabled ? (_jump.SelectedItem as JumpItem)?.Id : null;
         s.Forwards = _forwards.Lines.Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
         s.RdpResolution = _rdpWin.SelectedIndex switch { 1 => "fullscreen", 2 => $"{(int)_rdpW.Value}x{(int)_rdpH.Value}", _ => "fit" };
         s.RdpResize = RdpResizeModes[Math.Max(0, _rdpResize.SelectedIndex)];

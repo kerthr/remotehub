@@ -298,6 +298,7 @@ public class RdpView : SessionView
     /// <summary>Certificate the user accepted "only now" in this tab (a re-login after a wrong password doesn't ask again).</summary>
     string _acceptedOnce;
     bool _verified;
+    JumpTunnel _tunnel;
 
     public override async void Connect()
     {
@@ -310,9 +311,18 @@ public class RdpView : SessionView
         RdpProbe.CertResult cert;
         try
         {
+            _tunnel?.Dispose(); _tunnel = null;
+            if (!string.IsNullOrEmpty(s.JumpSessionId))
+            {
+                if (!Vault.PrepareJumps(s)) { ShowOverlay(L.T("Подключение отменено")); return; }
+                ShowOverlay(L.T("Подключение через промежуточный сервер…"), false);
+                try { _tunnel = await Task.Run(() => JumpTunnel.Open(s)); }
+                catch (Exception ex) { ShowOverlay(ex.Message); return; }
+            }
             ShowOverlay(L.F("Проверка сертификата {0}…", s.Host), false);
             int port = s.Port > 0 ? s.Port : 3389;
-            cert = await Task.Run(() => RdpProbe.Certificate(s.Host, port));
+            string ph = _tunnel?.Host ?? s.Host; int pp = _tunnel?.Port ?? port;
+            cert = await Task.Run(() => RdpProbe.Certificate(ph, pp));
         }
         finally { _checking = false; }
         if (IsDisposed) return;
@@ -359,7 +369,7 @@ public class RdpView : SessionView
         try
         {
             dynamic rdp = _ax.Ocx;
-            rdp.Server = s.Host;
+            rdp.Server = _tunnel?.Host ?? s.Host;
             if (!string.IsNullOrEmpty(s.Username)) rdp.UserName = s.Username;
             if (!string.IsNullOrEmpty(s.Domain)) rdp.Domain = s.Domain;
 
@@ -380,7 +390,7 @@ public class RdpView : SessionView
             catch { }
 
             dynamic adv = rdp.AdvancedSettings2;
-            adv.RDPPort = s.Port;
+            adv.RDPPort = _tunnel?.Port ?? s.Port;
             // fixed-size / full-screen desktops stretch only when asked; "fit" changes resolution instead
             adv.SmartSizing = s.RdpResize == "scale";
             adv.RedirectDrives = s.RdpDrives;
@@ -423,7 +433,7 @@ public class RdpView : SessionView
             Status.Ip = TerminalView.ResolveIp(s.Host);
             Status.Size = $"{w}x{h} · {desk}%";
             SetState(ConnState.Connecting);
-            _mon ??= new WinMonitor(s, Status, NotifyStatus) { Active = Visible };
+            if (_tunnel == null) _mon ??= new WinMonitor(s, Status, NotifyStatus) { Active = Visible };
             _loggedIn = false;
             _overlay.Visible = false;
             rdp.Connect();
@@ -680,6 +690,7 @@ public class RdpView : SessionView
     {
         _pollTimer.Stop();
         try { if (_ax != null && (int)_ax.Ocx.Connected != 0) _ax.Ocx.Disconnect(); } catch { }
+        _tunnel?.Dispose(); _tunnel = null;
         if (State != ConnState.Idle) { SetState(ConnState.Disconnected); ShowOverlay(L.T("Отключено")); }
     }
 
@@ -700,6 +711,7 @@ public class RdpView : SessionView
             _mon?.Dispose(); _mon = null;
             try { if (_ax != null && (int)_ax.Ocx.Connected != 0) _ax.Ocx.Disconnect(); } catch { }
             DestroyAx();
+            _tunnel?.Dispose(); _tunnel = null;
         }
         base.Dispose(disposing);
     }

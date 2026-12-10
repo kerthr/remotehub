@@ -189,7 +189,7 @@ public class TerminalView : SessionView
         int gen = ++_generation;
 
         var s = Info;
-        if (s.Protocol is Protocol.SSH or Protocol.Telnet && _authError == null && !Vault.Prepare(s))
+        if (s.Protocol is Protocol.SSH or Protocol.Telnet && _authError == null && (!Vault.Prepare(s) || !Vault.PrepareJumps(s)))
         {
             WriteLine(L.T("Отменено. Нажмите Enter для повторной попытки.")); SetState(ConnState.Disconnected); return;
         }
@@ -260,7 +260,7 @@ public class TerminalView : SessionView
             Status.Extra = "";
             if (s.SysMonitor) _sshMon = new SshMonitor(ssh.Client, Status, NotifyStatus);
         }
-        else if (s.Protocol == Protocol.Local) _localMon = new LocalMonitor(Status, NotifyStatus);
+        else if (s.Protocol == Protocol.Local && s.SysMonitor) _localMon = new LocalMonitor(Status, NotifyStatus);   // the same switch as for SSH
         else if (s.Protocol == Protocol.Telnet) Status.Ip = ResolveIp(s.Host);
         NotifyStatus();
         FocusSession();

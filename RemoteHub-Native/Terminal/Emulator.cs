@@ -153,6 +153,12 @@ public sealed class Emulator
 
     // modes
     public bool AppCursor, AppKeypad, CursorVisible = true, BracketedPaste, FocusEvents, SgrMouse, ReverseVideo;
+    /// <summary>
+    /// Win32 input mode (?9001), asked for by the Windows console host (ConPTY). Keys may then be sent with their
+    /// virtual key code, which keeps Ctrl+letter working with a non-Latin keyboard layout. Not reset by RIS:
+    /// conhost asks only once, at start.
+    /// </summary>
+    public bool Win32Input;
     public int MouseMode; // 0, 9 (X10), 1000, 1002, 1003
     bool _origin, _autoWrap = true, _insert;
     public int CursorShape; // 0 = default (from settings), 1/2 block, 3/4 underline, 5/6 bar
@@ -735,6 +741,7 @@ public sealed class Emulator
             case 1004: FocusEvents = on; break;
             case 1006: SgrMouse = on; break;
             case 2004: BracketedPaste = on; break;
+            case 9001: Win32Input = on; break;
             case 47: case 1047: SwitchAlt(on, false, m == 1047); break;
             case 1048: if (on) SaveCursor(); else RestoreCursor(); break;
             case 1049: SwitchAlt(on, true, true); break;

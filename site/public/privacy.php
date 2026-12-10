@@ -15,11 +15,14 @@ $ru = $lang === 'ru';
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/remotehub/logo.svg" type="image/svg+xml">
+<link rel="icon" href="/remotehub/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/remotehub/apple-touch-icon.png">
 <title><?= $ru ? 'RemoteHub — политика обработки данных' : 'RemoteHub — privacy policy' ?></title>
 <style>
   body { margin:0; background:#0f1420; color:#e6eaf2; font:16px/1.65 "Segoe UI",system-ui,sans-serif; }
   .wrap { max-width:820px; margin:0 auto; padding:32px 18px 64px; }
-  a { color:#60a5fa; } h1 { font-size:28px; margin:0 0 6px; } h2 { font-size:20px; margin:34px 0 10px; }
+  a { color:#60a5fa; } .home { display:inline-flex; align-items:center; gap:8px; font-weight:600; text-decoration:none; } .home img { display:block; } h1 { font-size:28px; margin:0 0 6px; } h2 { font-size:20px; margin:34px 0 10px; }
   .muted { color:#8b96ad; } code { background:#1b2335; padding:1px 6px; border-radius:5px; font-size:14px; }
   table { width:100%; border-collapse:collapse; margin:10px 0; font-size:15px; }
   th, td { text-align:left; padding:8px 10px; border-bottom:1px solid #26304a; vertical-align:top; }
@@ -29,7 +32,7 @@ $ru = $lang === 'ru';
 </head>
 <body>
 <div class="wrap">
-<nav><a href="/remotehub">← RemoteHub</a><span><a href="?lang=ru">RU</a> · <a href="?lang=en">EN</a></span></nav>
+<nav><a href="/remotehub" class="home"><img src="/remotehub/logo.svg" alt="" width="22" height="22"> RemoteHub</a><span><a href="?lang=ru">RU</a> · <a href="?lang=en">EN</a></span></nav>
 <?php if ($ru): ?>
 <h1>Политика обработки данных</h1>
 <p class="muted">RemoteHub и сайт fr-services.pro/remotehub · редакция от 9 декабря 2026 г.</p>

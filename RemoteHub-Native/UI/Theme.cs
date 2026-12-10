@@ -91,7 +91,8 @@ public static class Theme
                 foreach (ToolStripItem it in ts.Items) ApplyItem(it);
                 break;
             case TextBox tb:
-                tb.BackColor = Input; tb.ForeColor = Text; tb.BorderStyle = BorderStyle.FixedSingle;
+                tb.ForeColor = Text; tb.BorderStyle = BorderStyle.FixedSingle;
+                InputBack(tb);
                 break;
             case ComboBox cb:
                 // Flat ComboBoxes paint their border badly (editable ones overlap it); use the native control
@@ -106,13 +107,16 @@ public static class Theme
                 cb.MouseWheel -= OnComboWheel; cb.MouseWheel += OnComboWheel;
                 break;
             case NumericUpDown nu:
-                nu.BackColor = Input; nu.ForeColor = Text;
+                nu.ForeColor = Text;
+                InputBack(nu);
                 break;
             case TreeView tv:
                 tv.BackColor = Panel; tv.ForeColor = Text; tv.LineColor = TextDim;
                 break;
             case ListView lv:
                 lv.BackColor = Panel; lv.ForeColor = Text;
+                // SetColorMode themes a list only when its window is made: one already open keeps a light header
+                if (lv.IsHandleCreated) ListViewTheme(lv);
                 break;
             case ListBox lb:
                 lb.BackColor = lb.BorderStyle == BorderStyle.None ? (lb.Parent?.BackColor ?? Panel) : Input;
@@ -153,6 +157,14 @@ public static class Theme
         }
     }
 
+    /// <summary>An explicit BackColor hides the disabled look of a text field: switched off fields take the window colour.</summary>
+    static void InputBack(Control c)
+    {
+        c.BackColor = c.Enabled ? Input : Window;
+        c.EnabledChanged -= OnInputEnabled; c.EnabledChanged += OnInputEnabled;
+    }
+    static void OnInputEnabled(object sender, EventArgs e) { var c = (Control)sender; c.BackColor = c.Enabled ? Input : Window; }
+
     static void OnComboHandle(object sender, EventArgs e) => NativeTheme((Control)sender);
     static void OnComboResize(object sender, EventArgs e) => ((Control)sender).Invalidate(true);
 
@@ -185,6 +197,21 @@ public static class Theme
 
     [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     static extern int SetWindowTheme(IntPtr hwnd, string app, string idList);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+
+    static void ListViewTheme(ListView lv)
+    {
+        try
+        {
+            SetWindowTheme(lv.Handle, Dark ? "DarkMode_Explorer" : "Explorer", null);
+            var header = SendMessage(lv.Handle, 0x101F /* LVM_GETHEADER */, IntPtr.Zero, IntPtr.Zero);
+            if (header != IntPtr.Zero) SetWindowTheme(header, Dark ? "DarkMode_ItemsView" : null, null);
+            lv.Invalidate(true);
+        }
+        catch { }
+    }
 
     static void NativeTheme(Control c)
     {

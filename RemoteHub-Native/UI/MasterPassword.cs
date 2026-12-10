@@ -73,22 +73,27 @@ public static class MasterPassword
         void Layout()
         {
             bool on = Secret.MasterEnabled, open = Secret.Unlocked;
-            state.Top = info.Bottom + 14;
+            int S(int v) => f.LogicalToDeviceUnits(v);
+            int W = S(520);
+            info.MaximumSize = new Size(W - S(28), 0);
+            info.Location = new Point(S(14), S(12));
+            state.Left = S(14);
+            state.Top = info.Bottom + S(14);
             state.Text = !on ? L.T("Мастер-пароль не задан") : open ? L.T("Мастер-пароль задан · пароли разблокированы") : L.T("Мастер-пароль задан · пароли заблокированы");
             state.ForeColor = on ? Theme.Accent : Theme.TextDim;
-            int y = state.Bottom + 12, x = 14;
+            int y = state.Bottom + S(12), x = S(14);
             foreach (var b in new[] { enable, unlock, change, lockNow, disable })
             {
                 b.Visible = b == enable ? !on : b == unlock ? on && !open : on && open;
                 if (!b.Visible) continue;
-                b.Location = new Point(x, y); x += b.PreferredSize.Width + 8;
+                b.Location = new Point(x, y); x += b.Width + S(8);
             }
-            y += 40;
+            y += S(40);
             lblIdle.Visible = idle.Visible = on;
-            lblIdle.Location = new Point(14, y + 3); idle.Location = new Point(lblIdle.Right + 8, y);
-            if (on) y += 36;
-            close.Location = new Point(f.ClientSize.Width - 14 - close.Width, y + 6);
-            f.ClientSize = new Size(520, close.Bottom + 14);
+            lblIdle.Location = new Point(S(14), y + S(3)); idle.Location = new Point(lblIdle.Right + S(8), y);
+            if (on) y += S(36);
+            close.Location = new Point(W - S(14) - close.Width, y + S(6));
+            f.ClientSize = new Size(W, close.Bottom + S(14));
         }
 
         enable.Click += (_, _) =>
@@ -129,7 +134,7 @@ public static class MasterPassword
         idle.ValueChanged += (_, _) => { Store.Settings.MasterLockMinutes = (int)idle.Value; Store.SaveSettings(); };
 
         Theme.Apply(f);
-        Layout();
+        f.Load += (_, _) => Layout();      // after the DPI scaling, so sizes and positions agree
         f.ShowDialog(owner);
     }
 

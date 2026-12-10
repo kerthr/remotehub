@@ -104,7 +104,7 @@ public static class Report
     static string SystemInfo()
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"RemoteHub {Updater.Current}");
+        sb.AppendLine($"RemoteHub {Updater.Current}, build {Updater.BuildNumber} {Updater.Commit}".TrimEnd());
         sb.AppendLine($"Report time: {DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}");
         sb.AppendLine($"Windows: {RuntimeInformation.OSDescription} ({Environment.OSVersion.Version}), {RuntimeInformation.OSArchitecture}");
         sb.AppendLine($".NET: {RuntimeInformation.FrameworkDescription}, process {RuntimeInformation.ProcessArchitecture}");

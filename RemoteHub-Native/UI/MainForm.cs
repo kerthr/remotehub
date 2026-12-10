@@ -84,6 +84,10 @@ public class MainForm : Form
         _keyTimer.Tick += (_, _) => UpdateKeys();
         _keyTimer.Start();
         MasterPassword.Init(this);
+        AppLock.Init(this);
+        Team.MountAll();
+        Team.Changed += () => _tree.Reload();
+        if (Store.Settings.TeamFiles.Count > 0) _tree.Reload();
 
         Theme.Changed += ApplyTheme;
         ApplyTheme();
@@ -92,6 +96,7 @@ public class MainForm : Form
         _tools.Visible = s.ToolbarVisible; _address.Visible = s.AddressBarVisible; _status.Visible = s.StatusBarVisible; _compose.Visible = s.ComposeBarVisible;
         SyncViewMenu();
         Shown += (_, _) => Bitwarden.WarmUp();   // bw is slow to start: ask its status before it is needed
+        HighlightDialog.Apply();
         Shown += (_, _) =>
         {
             ArrangeSplit();
@@ -127,7 +132,7 @@ public class MainForm : Form
                 {
                     var rc4 = Convert.ToHexString(XshellSecret.Rc4(System.Text.Encoding.ASCII.GetBytes("Key"), System.Text.Encoding.ASCII.GetBytes("Plaintext")));
                     var enc = XshellSecret.EncryptForTest("Мастер-1", "P@ss слово");
-                    var good = XshellSecret.FromMaster(global::RemoteHub.L.T("Мастер-1"), false).Decrypt(enc);
+                    var good = XshellSecret.FromMaster("Мастер-1", false).Decrypt(enc);
                     var bad = XshellSecret.FromMaster("wrong", false).Decrypt(enc);
                     // credential profile with an encrypted user name (Xshell 8)
                     var dir = Path.Combine(Store.Dir, "xs-selftest");
@@ -152,14 +157,14 @@ public class MainForm : Form
                         old.Add(s0);
                     }
                     old[2].PasswordEnc = null;
-                    var sec = XshellSecret.FromMaster(global::RemoteHub.L.T("Мастер-1"), false);
+                    var sec = XshellSecret.FromMaster("Мастер-1", false);
                     var r = Importers.ImportXshellPasswords(dir, sec, old);
                     var lines = new List<string> { $"rc4={rc4} (expect BBF316E8D940AF0AD3)", $"good={good}", $"bad={bad ?? "null"}",
                         $"repair: linked={r.SessionsLinked} pw={r.SessionsPasswords} repaired={r.SessionsRepaired} unmatched={r.Unmatched}" };
                     foreach (var (p, pw, _) in r.Profiles) lines.Add($"  profile {p.Name}: {ProfileEngine.FullLogin(p)} pwd={pw} tags={p.Tags?.Replace("\n", " ")}");
                     foreach (var s0 in old) lines.Add($"  session {s0.Name}: user={s0.Username} src={s0.CredSource} prof={r.Profiles.FirstOrDefault(x => x.profile.Id == s0.CredProfileId).profile?.Name} ownpwd={s0.Password}");
                     // fresh session import of the same folder
-                    var f = Importers.FromXshell(Path.Combine(dir, "Xshell", "Sessions"), XshellSecret.FromMaster(global::RemoteHub.L.T("Мастер-1"), false));
+                    var f = Importers.FromXshell(Path.Combine(dir, "Xshell", "Sessions"), XshellSecret.FromMaster("Мастер-1", false));
                     lines.Add($"session import: linked={Importers.CredApplied} profiles={string.Join(",", Importers.LastProfiles.Select(x => x.Profile.Name))}");
                     foreach (var s0 in f.AllSessions()) lines.Add($"  session {s0.Name}: user={s0.Username} src={s0.CredSource} prof={Importers.LastProfiles.FirstOrDefault(x => x.Profile.Id == s0.CredProfileId)?.Profile.Name} ownpwd={s0.Password}");
                     File.WriteAllLines(Path.Combine(Store.Dir, "xshell-crypto-test.txt"), lines);
@@ -229,6 +234,9 @@ public class MainForm : Form
         string S = global::RemoteHub.L.T("Сессии"), T = global::RemoteHub.L.T("Вкладки и окно"), E = global::RemoteHub.L.T("Правка"), B = "Bitwarden", P = global::RemoteHub.L.T("Программа");
         Hotkeys.Register("new_session", S, global::RemoteHub.L.T("Новая сессия"), "Ctrl+Shift+N", () => NewSession(_tree.SelectedFolder()));
         Hotkeys.Register("quick_connect", S, global::RemoteHub.L.T("Адресная строка (быстрое подключение)"), "Ctrl+Shift+L", FocusAddress);
+        Hotkeys.Register("quick_search", S, global::RemoteHub.L.T("Быстрый поиск сессий"), "Ctrl+Shift+K", ShowQuickSearch);
+        Hotkeys.Register("app_lock", S, global::RemoteHub.L.T("Заблокировать RemoteHub"), "Ctrl+Shift+F12", () => { if (AppLock.Enabled) AppLock.Lock(); else AppLockSettings.Show(this); });
+        Hotkeys.Register("snippet_run", S, global::RemoteHub.L.T("Быстрый запуск команды"), "Ctrl+Shift+J", ShowSnippetPalette);
         Hotkeys.Register("local_shell", S, global::RemoteHub.L.T("Локальный терминал (PowerShell)"), "Ctrl+Shift+T", () => OpenLocal("powershell.exe"));
         Hotkeys.Register("local_cmd", S, global::RemoteHub.L.T("Командная строка (CMD)"), "", () => OpenLocal("cmd.exe"));
         Hotkeys.Register("reconnect", S, global::RemoteHub.L.T("Переподключить"), "Ctrl+Shift+R", () => V()?.Reconnect());
@@ -286,9 +294,11 @@ public class MainForm : Form
             MiK(global::RemoteHub.L.T("Новая сессия…"), Icons.Add, "new_session"),
             Mi(global::RemoteHub.L.T("Новая папка"), Icons.NewFolder, () => _tree.NewFolder(_tree.SelectedFolder())),
             MiK(global::RemoteHub.L.T("Быстрое подключение"), Icons.Link, "quick_connect"),
+            MiK(global::RemoteHub.L.T("Быстрый поиск сессий…"), Icons.Search, "quick_search"),
             new ToolStripSeparator(),
             MiK(global::RemoteHub.L.T("Локальный терминал (PowerShell)"), Icons.Terminal, "local_shell"),
             Mi(global::RemoteHub.L.T("Командная строка (CMD)"), Icons.Terminal, () => OpenLocal("cmd.exe")),
+            Mi("WSL / Docker / Kubernetes…", Icons.Terminal, OpenLocalTarget),
             new ToolStripSeparator(),
             Sub(global::RemoteHub.L.T("Импорт"), Icons.Import,
                 Mi(global::RemoteHub.L.T("Xshell / Xftp: файл экспорта (*.xts)…"), null, ImportXshellArchive),
@@ -298,11 +308,18 @@ public class MainForm : Form
                 Mi(global::RemoteHub.L.T("Xshell: пароли и профили авторизации…"), Icons.Lock, ImportXshellPasswords),
                 new ToolStripSeparator(),
                 Mi(global::RemoteHub.L.T("Сессии PuTTY (реестр)"), null, ImportPutty),
+                Mi(global::RemoteHub.L.T("MobaXterm (MobaXterm.ini, *.mxtsessions)…"), null, ImportMoba),
+                Mi(global::RemoteHub.L.T("mRemoteNG (confCons.xml)…"), null, ImportMremote),
+                Mi(global::RemoteHub.L.T("RDCMan (*.rdg)…"), null, ImportRdcMan),
+                Mi(global::RemoteHub.L.T("SecureCRT (папка Sessions)…"), null, ImportSecureCrt),
                 Mi(global::RemoteHub.L.T("Файлы .rdp…"), null, ImportRdp),
                 Mi("RemoteHub JSON…", null, ImportJson)),
             Sub(global::RemoteHub.L.T("Экспорт"), Icons.Export,
                 Mi(global::RemoteHub.L.T("Все сессии в JSON…"), null, () => ExportJson(false)),
                 Mi(global::RemoteHub.L.T("Все сессии в JSON с паролями (только для этого пользователя Windows)…"), null, () => ExportJson(true))),
+            Sub(global::RemoteHub.L.T("Резервная копия"), Icons.Export,
+                Mi(global::RemoteHub.L.T("Сохранить всё в файл…"), null, () => BackupUI.Save(this)),
+                Mi(global::RemoteHub.L.T("Восстановить из файла…"), null, () => { if (BackupUI.Restore(this)) { _tree.Reload(); RefreshAutocomplete(); HighlightDialog.Apply(); } })),
             Mi(global::RemoteHub.L.T("Открыть папку данных"), Icons.FolderOpen, () => System.Diagnostics.Process.Start("explorer.exe", $"\"{Store.Dir}\"")),
             new ToolStripSeparator(),
             Mi(global::RemoteHub.L.T("Выход"), null, Close, Keys.Alt | Keys.F4)
@@ -326,12 +343,13 @@ public class MainForm : Form
         });
 
         var view = new ToolStripMenuItem(global::RemoteHub.L.T("Вид"));
+        view.DropDownOpening += (_, _) => SyncViewMenu();
         _treeMenu = MiK(global::RemoteHub.L.T("Управление сессиями"), Icons.People, "toggle_tree");
         _treeRightMenu = Mi(global::RemoteHub.L.T("Список сессий справа"), null, () => { Store.Settings.TreeOnRight = !Store.Settings.TreeOnRight; ArrangeSplit(); SyncViewMenu(); Store.SaveSettings(); });
-        _toolbarMenu = Mi(global::RemoteHub.L.T("Панель инструментов"), null, () => { _tools.Visible = !_tools.Visible; Store.Settings.ToolbarVisible = _tools.Visible; SyncViewMenu(); Store.SaveSettings(); });
-        _addressMenu = Mi(global::RemoteHub.L.T("Адресная строка"), null, () => { _address.Visible = !_address.Visible; Store.Settings.AddressBarVisible = _address.Visible; SyncViewMenu(); Store.SaveSettings(); });
-        _composeMenu = Mi(global::RemoteHub.L.T("Панель отправки команд"), Icons.Send, () => { _compose.Visible = !_compose.Visible; Store.Settings.ComposeBarVisible = _compose.Visible; SyncViewMenu(); Store.SaveSettings(); if (_compose.Visible) _composeText.Focus(); });
-        _statusMenu = Mi(global::RemoteHub.L.T("Строка состояния"), null, () => { _status.Visible = !_status.Visible; Store.Settings.StatusBarVisible = _status.Visible; SyncViewMenu(); Store.SaveSettings(); });
+        _toolbarMenu = Mi(global::RemoteHub.L.T("Панель инструментов"), null, () => { Store.Settings.ToolbarVisible = !Store.Settings.ToolbarVisible; _tools.Visible = Store.Settings.ToolbarVisible; SyncViewMenu(); Store.SaveSettings(); });
+        _addressMenu = Mi(global::RemoteHub.L.T("Адресная строка"), null, () => { Store.Settings.AddressBarVisible = !Store.Settings.AddressBarVisible; _address.Visible = Store.Settings.AddressBarVisible; SyncViewMenu(); Store.SaveSettings(); });
+        _composeMenu = Mi(global::RemoteHub.L.T("Панель отправки команд"), Icons.Send, () => { Store.Settings.ComposeBarVisible = !Store.Settings.ComposeBarVisible; _compose.Visible = Store.Settings.ComposeBarVisible; SyncViewMenu(); Store.SaveSettings(); if (_compose.Visible) _composeText.Focus(); });
+        _statusMenu = Mi(global::RemoteHub.L.T("Строка состояния"), null, () => { Store.Settings.StatusBarVisible = !Store.Settings.StatusBarVisible; _status.Visible = Store.Settings.StatusBarVisible; SyncViewMenu(); Store.SaveSettings(); });
         _lightMenu = Mi(global::RemoteHub.L.T("Светлая тема"), null, () => SetTheme("Light"));
         _darkMenu = Mi(global::RemoteHub.L.T("Тёмная тема"), null, () => SetTheme("Dark"));
         view.DropDownItems.AddRange(new ToolStripItem[]
@@ -376,12 +394,19 @@ public class MainForm : Form
             _broadcastMenu,
             new ToolStripSeparator(),
             Mi("PowerShell", Icons.Terminal, () => OpenLocal("powershell.exe")),
-            Mi("PowerShell 7 (pwsh)", Icons.Terminal, () => OpenLocal("pwsh.exe")),
+            OnlyIf(Mi("PowerShell 7 (pwsh)", Icons.Terminal, () => OpenLocal("pwsh.exe")), ExistsOnPath("pwsh.exe")),
             Mi("CMD", Icons.Terminal, () => OpenLocal("cmd.exe")),
             Mi("WSL", Icons.Terminal, () => OpenLocal("wsl.exe")),
             new ToolStripSeparator(),
+            MiK(global::RemoteHub.L.T("Быстрый запуск команды…"), Icons.Send, "snippet_run"),
+            Mi(global::RemoteHub.L.T("Команды (сниппеты)…"), null, ShowSnippets),
+            Mi(global::RemoteHub.L.T("Подсветка вывода…"), null, () => { if (HighlightDialog.ShowFor(this)) foreach (var v in _ws.AllViews) v.Invalidate(true); }),
+            Mi(global::RemoteHub.L.T("SSH-ключи…"), Icons.Lock, () => SshKeyDialog.ShowFor(this, _ws.ActiveView?.Info is { Protocol: Protocol.SSH or Protocol.SFTP } si && !si.IsTransient ? si : null)),
+            new ToolStripSeparator(),
             Mi(global::RemoteHub.L.T("Профили авторизации…"), Icons.People, ShowProfiles),
             Mi(global::RemoteHub.L.T("Мастер-пароль…"), Icons.Lock, () => MasterPassword.ShowSettings(this)),
+            Mi(global::RemoteHub.L.T("Блокировка программы…"), Icons.Lock, () => AppLockSettings.Show(this)),
+            Mi(global::RemoteHub.L.T("Общие сессии команды…"), Icons.People, () => { if (TeamDialog.ShowFor(this, () => _tree.SelectedFolder())) { _tree.Reload(); RefreshAutocomplete(); } }),
             Sub("Bitwarden", Icons.Lock,
                 Mi(global::RemoteHub.L.T("Разблокировать хранилище…"), null, () => { if (Bitwarden.EnsureUnlocked(this)) { MessageBox.Show(this, global::RemoteHub.L.T("Хранилище Bitwarden разблокировано."), "Bitwarden"); ProfileEngine.AutoSyncIfDue(this); } }),
                 Mi(global::RemoteHub.L.T("Заблокировать"), null, Bitwarden.Lock),
@@ -425,7 +450,7 @@ public class MainForm : Form
             stats,
             Mi(global::RemoteHub.L.T("Политика обработки данных"), null, () => UpdateUI.OpenUrl(Telemetry.PolicyUrl)),
             new ToolStripSeparator(),
-            Mi(global::RemoteHub.L.T("О программе"), Icons.Help, () => MessageBox.Show(this, global::RemoteHub.L.F("RemoteHub {0}\nМенеджер SSH / Telnet / RDP / VNC / SFTP / FTP / Serial / локальных консолей.\n\nhttps://github.com/{1}\nДанные: ", Updater.Current, Updater.Repo) + Store.Dir, global::RemoteHub.L.T("О программе"))),
+            Mi(global::RemoteHub.L.T("О программе"), Icons.Help, () => MessageBox.Show(this, global::RemoteHub.L.F("RemoteHub {0}\nМенеджер SSH / Telnet / RDP / VNC / SFTP / FTP / Serial / локальных консолей.\n\nhttps://github.com/{1}\nДанные: ", Updater.Display, Updater.Repo) + Store.Dir, global::RemoteHub.L.T("О программе"))),
         });
 
         _menu.Items.AddRange(new ToolStripItem[] { file, edit, view, session, window, tools, help });
@@ -625,7 +650,8 @@ public class MainForm : Form
     {
         var s = Store.Settings;
         _treeMenu.Checked = s.TreeVisible; _treeRightMenu.Checked = s.TreeOnRight;
-        _toolbarMenu.Checked = _tools.Visible; _addressMenu.Checked = _address.Visible; _statusMenu.Checked = _status.Visible; _composeMenu.Checked = _compose.Visible;
+        // from the settings: before the window is shown, Visible of the bars is still false
+        _toolbarMenu.Checked = s.ToolbarVisible; _addressMenu.Checked = s.AddressBarVisible; _statusMenu.Checked = s.StatusBarVisible; _composeMenu.Checked = s.ComposeBarVisible;
         _lightMenu.Checked = !Theme.Dark; _darkMenu.Checked = Theme.Dark;
         foreach (var (lay, item) in _layoutItems)
         {
@@ -856,6 +882,21 @@ public class MainForm : Form
             if (v != src && v.State == ConnState.Connected) v.InjectInput(data);
     }
 
+    void OpenLocalTarget()
+    {
+        var (t, save) = LocalTargetPicker.Pick(this);
+        if (t == null) return;
+        var s = new SessionInfo { Protocol = Protocol.Local, LocalShell = t.Command, Name = t.Name, Port = 0, IsTransient = !save };
+        if (save)
+        {
+            (_tree.SelectedFolder() ?? Store.Root).Sessions.Add(s);
+            Store.SaveSessions();
+            _tree.Reload(s);
+            RefreshAutocomplete();
+        }
+        OpenSession(s);
+    }
+
     void OpenLocal(string cmd, TabPane pane = null)
     {
         var s = new SessionInfo { Protocol = Protocol.Local, LocalShell = cmd, Name = "", IsTransient = true, Port = 0 };
@@ -972,6 +1013,19 @@ public class MainForm : Form
     }
 
     /// <summary>Parses the quick-connect text and opens a session.</summary>
+    IEnumerable<SessionView> SnippetTargets(bool all) => all ? _ws.AllViews : (_ws.ActiveView == null ? Array.Empty<SessionView>() : new[] { _ws.ActiveView });
+
+    void ShowSnippets() => SnippetsDialog.ShowFor(this, () => _ws.ActiveView, () => _ws.AllViews);
+
+    void ShowSnippetPalette() => QuickPalette.ShowSnippets(this, (sn, all) => SnippetRunner.Run(this, sn, SnippetTargets(all)), ShowSnippets);
+
+    void ShowQuickSearch()
+    {
+        QuickPalette.Show(this,
+            (si, sftp) => { if (sftp && si.Protocol is Protocol.SSH or Protocol.SFTP) OpenSftp(si, null); else OpenSession(si); },
+            QuickConnect, EditSession);
+    }
+
     public void QuickConnect(string text)
     {
         text = (text ?? "").Trim();
@@ -1160,6 +1214,9 @@ public class MainForm : Form
         Theme.ShowMenu(m, at);
     }
 
+    /// <summary>Menu item shown only when <paramref name="show"/> (e.g. the program is installed).</summary>
+    static ToolStripItem OnlyIf(ToolStripItem item, bool show) { item.Available = show; return item; }
+
     static bool ExistsOnPath(string exe) =>
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Any(p => { try { return File.Exists(Path.Combine(p.Trim(), exe)); } catch { return false; } });
 
@@ -1167,6 +1224,7 @@ public class MainForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (AppLock.IsLocked) return false;      // no hotkeys or menu shortcuts behind the lock screen
         var act = Hotkeys.Find(keyData);
         if (act != null)
         {
@@ -1341,6 +1399,30 @@ public class MainForm : Form
     }
 
     void ImportPutty() => AddImported(Importers.FromPutty());
+
+    void ImportForeign(string filter, string dir, Func<string, FolderNode> read)
+    {
+        using var d = new OpenFileDialog { Filter = filter };
+        if (dir != null && Directory.Exists(dir)) d.InitialDirectory = dir;
+        else if (dir != null && File.Exists(dir)) { d.InitialDirectory = Path.GetDirectoryName(dir); d.FileName = Path.GetFileName(dir); }
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        try { AddImported(read(d.FileName)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, global::RemoteHub.L.T("Импорт")); }
+    }
+
+    void ImportMoba() => ImportForeign("MobaXterm|MobaXterm.ini;*.mxtsessions;*.ini|*.*|*.*", ForeignImport.DefaultMobaDir(), ForeignImport.FromMobaXterm);
+    void ImportMremote() => ImportForeign("mRemoteNG|*.xml", ForeignImport.DefaultMremoteFile(), ForeignImport.FromMremoteNG);
+    void ImportRdcMan() => ImportForeign("RDCMan|*.rdg", null, ForeignImport.FromRdcMan);
+
+    void ImportSecureCrt()
+    {
+        using var d = new FolderBrowserDialog { Description = global::RemoteHub.L.T("Папка Sessions из настроек SecureCRT"), UseDescriptionForTitle = true };
+        var def = ForeignImport.DefaultSecureCrtDir();
+        if (def != null) d.SelectedPath = def;
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        try { AddImported(ForeignImport.FromSecureCrt(d.SelectedPath)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, global::RemoteHub.L.T("Импорт")); }
+    }
 
     void ImportRdp()
     {

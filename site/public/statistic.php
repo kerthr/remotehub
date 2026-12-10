@@ -120,6 +120,9 @@ header('Content-Type: text/html; charset=utf-8');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/remotehub/logo.svg" type="image/svg+xml">
+<link rel="icon" href="/remotehub/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/remotehub/apple-touch-icon.png">
 <title>RemoteHub — статистика</title>
 <style nonce="<?= $nonce ?>">
   :root { --bg:#0f1420; --card:#171e2e; --line:#26304a; --text:#e6eaf2; --muted:#8b96ad; --acc:#3b82f6; --acc2:#22c55e; --acc3:#f59e0b; }

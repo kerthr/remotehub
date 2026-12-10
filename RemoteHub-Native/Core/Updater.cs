@@ -30,6 +30,27 @@ public static class Updater
         }
     }
 
+    /// <summary>Internal build number (4th part of the file version; grows with every changed build).</summary>
+    public static int BuildNumber => Math.Max(0, typeof(Updater).Assembly.GetName().Version?.Revision ?? 0);
+
+    /// <summary>Short git commit the build was made from ("" when unknown); the working tree may have had edits on top.</summary>
+    public static string Commit
+    {
+        get
+        {
+            var iv = typeof(Updater).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "";
+            var dot = iv.LastIndexOf('.');
+            var hash = iv.Contains('+') && dot > iv.IndexOf('+') ? iv[(dot + 1)..] : "";
+            return hash.Length >= 7 && hash.All(Uri.IsHexDigit) ? hash[..7] : "";
+        }
+    }
+
+    /// <summary>Version for people: "2.7.0 (сборка 158, 230ad5d)".</summary>
+    public static string Display => BuildNumber > 0
+        ? L.F("{0} (сборка {1})", Current, Commit.Length > 0 ? $"{BuildNumber}, {Commit}" : BuildNumber.ToString())
+        : Current.ToString();
+
     static HttpClient NewClient(TimeSpan timeout)
     {
         var h = new HttpClient { Timeout = timeout };

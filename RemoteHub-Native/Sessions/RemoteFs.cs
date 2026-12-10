@@ -45,13 +45,15 @@ public static class RPath
 
 public class SftpFs : IRemoteFs
 {
-    readonly SessionInfo _s; SftpClient _c;
+    readonly SessionInfo _s; SftpClient _c; JumpTunnel _jump;
     public SftpFs(SessionInfo s) { _s = s; }
     public string Describe => "SFTP";
 
     public void Connect()
     {
-        _c = new SftpClient(SshAuth.Build(_s));
+        _jump?.Dispose();
+        _jump = JumpTunnel.Open(_s);
+        _c = new SftpClient(SshAuth.Build(_s, _jump?.Host, _jump?.Port ?? 0));
         SshAuth.AttachHostKeyCheck(_c, _s);
         if (_s.KeepAliveSec > 0) _c.KeepAliveInterval = TimeSpan.FromSeconds(_s.KeepAliveSec);
         _c.OperationTimeout = TimeSpan.FromMinutes(2);
@@ -94,7 +96,7 @@ public class SftpFs : IRemoteFs
     }
     public void Rename(string from, string to) => _c.RenameFile(from, to);
     public void Chmod(string path, int mode) => _c.ChangePermissions(path, (short)mode);
-    public void Dispose() { try { _c?.Disconnect(); _c?.Dispose(); } catch { } }
+    public void Dispose() { try { _c?.Disconnect(); _c?.Dispose(); } catch { } _jump?.Dispose(); _jump = null; }
 }
 
 public class FtpFs : IRemoteFs

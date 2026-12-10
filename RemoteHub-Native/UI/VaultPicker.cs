@@ -532,6 +532,25 @@ public static class Vault
         return true;
     }
 
+    /// <summary>
+    /// Credentials for the jump servers a session goes through (none = true at once).
+    /// A server without any saved login method gets the usual login window.
+    /// </summary>
+    public static bool PrepareJumps(SessionInfo s)
+    {
+        if (string.IsNullOrEmpty(s.JumpSessionId)) return true;
+        List<SessionInfo> chain;
+        try { chain = RemoteHub.Sessions.JumpTunnel.Chain(s); }
+        catch (Exception ex) { MessageBox.Show(Program.MainWin, ex.Message, global::RemoteHub.L.T("Промежуточный сервер")); return false; }
+        foreach (var j in chain)
+        {
+            if (!Prepare(j)) return false;
+            if (string.IsNullOrWhiteSpace(j.Username) || (!j.UseKey && !j.UseAgent && j.RuntimeKeyText == null && string.IsNullOrEmpty(j.EffectivePassword())))
+                if (!AuthDialog.AskAndApply(j, AuthDialog.FieldsFor(Protocol.SSH), null)) return false;
+        }
+        return true;
+    }
+
     public static void Apply(SessionInfo s, VaultItem item)
     {
         if (!string.IsNullOrEmpty(item.User))

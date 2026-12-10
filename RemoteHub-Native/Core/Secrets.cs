@@ -748,6 +748,16 @@ public static class Bitwarden
         return id;
     }
 
+    /// <summary>Saves an SSH key item (Bitwarden type 5); returns its id. The key goes through stdin only.</summary>
+    public static string SaveSshKey(string name, string privateKey, string publicKey, string fingerprint, string notes, string folderId)
+    {
+        var item = new { type = 5, name, notes, folderId, sshKey = new { privateKey, publicKey, keyFingerprint = fingerprint } };
+        var (c, o, e) = Run("create item", stdin: Enc64(item));
+        if (c != 0) throw new Exception(string.IsNullOrEmpty(e) ? o : e);
+        lock (Sync) _items = null;
+        return JsonDocument.Parse(o).RootElement.GetProperty("id").GetString();
+    }
+
     public static void DeleteItem(string id)
     {
         if (string.IsNullOrEmpty(id)) return;

@@ -29,7 +29,7 @@ static class ReportUI
         };
         copy.Click += (_, _) =>
         {
-            try { Clipboard.SetText($"RemoteHub {Updater.Current}\n{details}"); } catch { }
+            try { Clipboard.SetText($"RemoteHub {Updater.Display}\n{details}"); } catch { }
         };
         if (TaskDialog.ShowDialog(owner, page) == save) Show(owner, details);
     }
@@ -132,14 +132,14 @@ static class ReportUI
         mail.Click += (_, _) =>
         {
             var subject = $"RemoteHub {Updater.Current}: " + (first.Length > 0 ? first : L.T("отчёт об ошибке"));
-            var text = L.F("Версия: {0}\nЧто делал(а), когда возникла ошибка:\n\n\nФайл отчёта: {1} (приложите к письму)", Updater.Current, file);
+            var text = L.F("Версия: {0}\nЧто делал(а), когда возникла ошибка:\n\n\nФайл отчёта: {1} (приложите к письму)", Updater.Display, file);
             UpdateUI.OpenUrl($"mailto:{Mail}?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(text)}");
         };
         issue.Click += (_, _) =>
         {
             var title = first.Length > 0 ? first : L.T("Ошибка");
             var text = L.F("**Версия:** {0}\n**Windows:** {1}\n\n**Что делал(а):**\n\n\n**Ошибка:**\n```\n{2}\n```\n\nФайл отчёта `{3}` — перетащите его сюда.",
-                Updater.Current, Environment.OSVersion.Version, first, file);
+                Updater.Display, Environment.OSVersion.Version, first, file);
             UpdateUI.OpenUrl($"{Issues}?title={Uri.EscapeDataString(title)}&body={Uri.EscapeDataString(text)}");
         };
         TaskDialog.ShowDialog(owner, page);

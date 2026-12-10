@@ -271,10 +271,44 @@ public sealed class TerminalControl : Control
 
     static int Variant(in Cell c) => ((c.Fl & CF.Bold) != 0 ? 1 : 0) | ((c.Fl & CF.Italic) != 0 ? 2 : 0);
 
+    /// <summary>Output colour rules (regex → RGB), set from the settings; applied to default-coloured text only.</summary>
+    public static (Regex rx, int rgb)[] Highlights = Array.Empty<(Regex, int)>();
+    int[] _hl = Array.Empty<int>();
+
+    /// <summary>Per-column colour from <see cref="Highlights"/> for one row, or null when nothing matched.</summary>
+    int[] HighlightRow(Cell[] cells, int cols)
+    {
+        var rules = Highlights;
+        if (rules.Length == 0 || cols == 0) return null;
+        var sb = new StringBuilder(cols);
+        for (int i = 0; i < cols; i++)
+        {
+            int ch = cells[i].Ch;
+            sb.Append(ch is > 0 and < 0xD800 ? (char)ch : ' ');
+        }
+        var text = sb.ToString();
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        bool any = false;
+        if (_hl.Length < cols) _hl = new int[Math.Max(cols, 256)];
+        Array.Fill(_hl, -1, 0, cols);
+        foreach (var (rx, rgb) in rules)
+        {
+            try
+            {
+                foreach (Match m in rx.Matches(text))
+                    for (int i = m.Index; i < m.Index + m.Length && i < cols; i++)
+                        if (_hl[i] < 0) { _hl[i] = rgb; any = true; }
+            }
+            catch (RegexMatchTimeoutException) { }
+        }
+        return any ? _hl : null;
+    }
+
     void DrawRow(int abs, int y)
     {
         var cells = Emu.GetLine(abs, _scratch, out _);
         int cols = Math.Min(cells.Length, Emu.Cols);
+        var hl = HighlightRow(cells, cols);
         long gl = abs + Emu.Scroll.Evicted;
         bool rowSel = HasSelection && gl >= SelStart.line && gl <= SelEnd.line;
         int defBg = Emu.ReverseVideo ? _s.Fg : _s.Bg;
@@ -305,7 +339,9 @@ public sealed class TerminalControl : Control
             if ((c.Fl & CF.WideCont) != 0) continue;
             int ch = c.Ch;
             if (ch == 0 || ch == ' ' || (c.Fl & CF.Invisible) != 0) { Flush(); continue; }
-            Resolve(c, rowSel && IsSel(gl, x), out int fg, out int cbg);
+            bool cellSel = rowSel && IsSel(gl, x);
+            Resolve(c, cellSel, out int fg, out int cbg);
+            if (hl != null && hl[x] >= 0 && c.Fg < 0 && !cellSel && ((c.Fl & CF.Inverse) == 0)) fg = hl[x];
             if (ch >= 0x2500 && ch <= 0x259F && DrawSpecial(ch, Cx(x), y, fg, cbg)) { Flush(); continue; }
             int v = Variant(c);
             int w = (c.Fl & CF.Wide) != 0 ? 2 : 1;
@@ -551,6 +587,15 @@ public sealed class TerminalControl : Control
         if (mods == (Keys.Control | Keys.Shift) && k == Keys.Home) { ScrollView(int.MaxValue / 2); return true; }
         if (mods == (Keys.Control | Keys.Shift) && k == Keys.End) { _offset = 0; ScrollView(0); return true; }
 
+        // ConPTY turns a bare control character back into a key using the current layout (Ctrl+L became "д" with
+        // the Russian one); in win32 input mode the key goes with its code, as conhost expects.
+        if (Emu.Win32Input && mods == Keys.Control && k is >= Keys.A and <= Keys.Z)
+        {
+            int vk = (int)k, sc = (int)MapVirtualKey((uint)vk, 0), uc = vk - (int)Keys.A + 1;
+            const int LeftCtrl = 0x0008;
+            Send($"\x1b[{vk};{sc};{uc};1;{LeftCtrl};1_\x1b[{vk};{sc};{uc};0;{LeftCtrl};1_");
+            return true;
+        }
         var seq = KeySequence(keyData);
         if (seq != null) { Send(seq); return true; }
         // Everything else (printable chars, AltGr) arrives via WM_CHAR → OnKeyPress.

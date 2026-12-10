@@ -11,7 +11,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>CA1416;SYSLIB0021;SYSLIB0022;SYSLIB0014;WFO1000;WFO5001</NoWarn>
-    <Version>2.6.4</Version>
+    <Version>2.7.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>RemoteHub</Product>
     <Company>RemoteHub</Company>
@@ -34,5 +34,40 @@
   <ItemGroup>
     <EmbeddedResource Include="Core\Lang\en.json" LogicalName="RemoteHub.Lang.en.json" />
   </ItemGroup>
+
+  <!-- Internal build number: build-number.txt grows by one on every build whose sources changed since this
+       output folder's last build (edits that never ship get a number too). Public version stays $(Version);
+       the build number is the 4th part of the file version: 2.7.0.158. -->
+  <PropertyGroup>
+    <RhBuildFile>$(MSBuildProjectDirectory)\build-number.txt</RhBuildFile>
+  </PropertyGroup>
+  <Target Name="RhListSources" BeforeTargets="GetAssemblyVersion">
+    <PropertyGroup>
+      <!-- set here: IntermediateOutputPath is not known yet while the project body is read -->
+      <RhBuildStamp>$(ProjectDir)$(IntermediateOutputPath)rh-build.stamp</RhBuildStamp>
+    </PropertyGroup>
+    <ItemGroup>
+      <RhSource Include="@(Compile);@(EmbeddedResource)" Condition="!$([System.String]::Copy('%(FullPath)').Contains('\obj\'))" />
+      <RhSource Include="$(MSBuildProjectFullPath)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="RhBumpBuild" AfterTargets="RhListSources" BeforeTargets="GetAssemblyVersion" Inputs="@(RhSource)" Outputs="$(RhBuildStamp)">
+    <PropertyGroup>
+      <RhPrev Condition="Exists('$(RhBuildFile)')">$([System.IO.File]::ReadAllText('$(RhBuildFile)').Trim())</RhPrev>
+      <RhPrev Condition="'$(RhPrev)' == ''">0</RhPrev>
+      <RhNext>$([MSBuild]::Add($(RhPrev), 1))</RhNext>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(RhBuildFile)" Lines="$(RhNext)" Overwrite="true" />
+    <Touch Files="$(RhBuildStamp)" AlwaysCreate="true" />
+    <Message Importance="high" Text="RemoteHub $(Version), build $(RhNext)" />
+  </Target>
+  <Target Name="RhSetVersion" AfterTargets="RhBumpBuild" BeforeTargets="GetAssemblyVersion">
+    <PropertyGroup>
+      <RhBuild>$([System.IO.File]::ReadAllText('$(RhBuildFile)').Trim())</RhBuild>
+      <FileVersion>$(Version).$(RhBuild)</FileVersion>
+      <AssemblyVersion>$(Version).$(RhBuild)</AssemblyVersion>
+      <InformationalVersion>$(Version)+b$(RhBuild)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
 
 </Project>
